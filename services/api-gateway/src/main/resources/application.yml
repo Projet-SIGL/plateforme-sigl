@@ -1,0 +1,54 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      default-filters:
+        # Services may add their own CORS headers; the gateway's must be the only ones.
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
+      # One URL prefix per service (routing option B, Part 2 §1 and §4).
+      routes:
+        - id: apprentis
+          uri: ${APPRENTIS_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/apprentis/**,/api/ecoles/**,/api/employes/**
+        - id: projets
+          uri: ${PROJETS_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/projets/**
+        - id: ressources
+          uri: ${RESSOURCES_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/ressources/**
+        - id: reunions-documents
+          uri: ${REUNIONS_DOCUMENTS_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/reunions/**,/api/documents/**
+        - id: appreciations
+          uri: ${APPRECIATIONS_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/appreciations/**,/api/grilles/**,/api/syntheses/**
+        - id: notifications
+          uri: ${NOTIFICATIONS_SERVICE_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/notifications/**
+
+sigl:
+  security:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/sigl}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:${sigl.security.issuer-uri}/protocol/openid-connect/certs}
+    audience: ${SIGL_API_AUDIENCE:sigl-api}
+    allowed-origins: ${SIGL_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
