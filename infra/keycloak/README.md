@@ -34,5 +34,10 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 - Admin console: http://localhost:8180/admin (bootstrap admin from `infra/.env`)
 - Realm issuer: http://localhost:8180/realms/sigl
 
+If Keycloak stops at startup with `invalidPasswordMinLengthMessage` (or another
+`invalidPassword...` message), `SIGL_DEMO_USER_PASSWORD` does not satisfy the realm
+password policy above; the `change-me` placeholder never does. Fix the value, then
+reset the stack with `down -v` as below.
+
 The realm is imported only when it does not exist yet. After changing the JSON
 files, recreate it: `docker compose -f infra/docker-compose.yml down -v`.
