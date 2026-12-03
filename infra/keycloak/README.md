@@ -1,0 +1,43 @@
+# Keycloak
+
+Identity server of the platform (OpenID Connect). The `sigl` realm is imported
+at startup from this folder.
+
+| File | Content | Imported in |
+|---|---|---|
+| `realm/sigl-realm.json` | Realm, the 8 roles of the glossary, the `sigl-frontend` client | Every environment |
+| `demo-users/sigl-users-0.json` | One demo account per role (`demo-admin`, `demo-hr`, `demo-management`, `demo-project-manager`, `demo-apprentice`, `demo-master`, `demo-collaborator`, `demo-school`) | Local and staging only, never production |
+
+## Realm settings
+
+- Roles: `ADMIN`, `HR`, `MANAGEMENT`, `PROJECT_MANAGER`, `APPRENTICE`, `MASTER`,
+  `COLLABORATOR`, `SCHOOL`. They reach the services in the `realm_access.roles`
+  claim of the access token.
+- Client `sigl-frontend`: public client, Authorization Code flow with PKCE (S256),
+  no password grant. Its access tokens carry the `sigl-api` audience checked by the
+  gateway.
+- Password policy: 12 characters, one upper case, one lower case, one digit, not the
+  user name or e-mail. Brute-force protection: temporary lockout after 5 failures.
+- Self-registration is off: accounts are created by an administrator in the Keycloak
+  admin console (stories A01 to A03). "Forgot password" is off until an SMTP server
+  is configured (story U02).
+- Placeholders `${SIGL_FRONTEND_URL}` and `${SIGL_DEMO_USER_PASSWORD}` are replaced
+  from environment variables at import time: no password is stored in the repository.
+
+## Run locally
+
+```
+cp infra/.env.example infra/.env   # set your own values
+docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
+```
+
+- Admin console: http://localhost:8180/admin (bootstrap admin from `infra/.env`)
+- Realm issuer: http://localhost:8180/realms/sigl
+
+If Keycloak stops at startup with `invalidPasswordMinLengthMessage` (or another
+`invalidPassword...` message), `SIGL_DEMO_USER_PASSWORD` does not satisfy the realm
+password policy above; the `change-me` placeholder never does. Fix the value, then
+reset the stack with `down -v` as below.
+
+The realm is imported only when it does not exist yet. After changing the JSON
+files, recreate it: `docker compose -f infra/docker-compose.yml down -v`.

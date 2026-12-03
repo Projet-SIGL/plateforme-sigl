@@ -1,0 +1,149 @@
+{
+  "realm": "sigl",
+  "users": [
+    {
+      "username": "demo-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "email": "demo-admin@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "demo-hr",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Hélène",
+      "lastName": "Rh",
+      "email": "demo-hr@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "HR"
+      ]
+    },
+    {
+      "username": "demo-management",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Damien",
+      "lastName": "Direction",
+      "email": "demo-management@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "MANAGEMENT"
+      ]
+    },
+    {
+      "username": "demo-project-manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Camille",
+      "lastName": "Chef",
+      "email": "demo-project-manager@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PROJECT_MANAGER"
+      ]
+    },
+    {
+      "username": "demo-apprentice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Antoine",
+      "lastName": "Apprenti",
+      "email": "demo-apprentice@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "APPRENTICE"
+      ]
+    },
+    {
+      "username": "demo-master",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mathilde",
+      "lastName": "Maitre",
+      "email": "demo-master@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "MASTER"
+      ]
+    },
+    {
+      "username": "demo-collaborator",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Colin",
+      "lastName": "Collaborateur",
+      "email": "demo-collaborator@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COLLABORATOR"
+      ]
+    },
+    {
+      "username": "demo-school",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Émilie",
+      "lastName": "Ecole",
+      "email": "demo-school@sigl.example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SIGL_DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "SCHOOL"
+      ]
+    }
+  ]
+}

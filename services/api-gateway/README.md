@@ -1,0 +1,38 @@
+# API Gateway
+
+Single entry point of the React client (Spring Cloud Gateway, port 8080).
+
+- Checks every `/api/**` call: the Keycloak access token must be signed by the
+  realm, not expired, issued by the expected realm and intended for the
+  `sigl-api` audience. Otherwise the answer is `401`.
+- Routes by URL prefix to the microservices and forwards the token unchanged:
+  each service checks it again against the access rights matrix (Part 2 §6).
+- Never exposes the service-to-service routes `/internal/**` (`403`).
+- Applies CORS for the React client origins.
+
+| Prefix | Service | Default URL |
+|---|---|---|
+| `/api/apprentis`, `/api/ecoles`, `/api/employes` | Apprentis & alternance | `http://localhost:8081` |
+| `/api/projets` | Projets | `http://localhost:8082` |
+| `/api/ressources` | Ressources & architecture | `http://localhost:8083` |
+| `/api/reunions`, `/api/documents` | Réunions & documents | `http://localhost:8084` |
+| `/api/appreciations`, `/api/grilles`, `/api/syntheses` | Appréciations | `http://localhost:8085` |
+| `/api/notifications` | Notifications | `http://localhost:8086` |
+
+## Configuration (environment variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/sigl` | Expected `iss` claim |
+| `KEYCLOAK_JWK_SET_URI` | `${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/certs` | Realm public keys; set it when the gateway reaches Keycloak through an internal host name |
+| `SIGL_API_AUDIENCE` | `sigl-api` | Audience required in the token |
+| `SIGL_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | CORS origins, comma-separated |
+| `APPRENTIS_SERVICE_URL`, `PROJETS_SERVICE_URL`, `RESSOURCES_SERVICE_URL`, `REUNIONS_DOCUMENTS_SERVICE_URL`, `APPRECIATIONS_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL` | see the table above | Service base URLs |
+
+## Run and test
+
+```
+# Keycloak first (see infra/keycloak/README.md)
+mvn spring-boot:run
+mvn verify   # unit and integration tests, no Docker needed
+```
