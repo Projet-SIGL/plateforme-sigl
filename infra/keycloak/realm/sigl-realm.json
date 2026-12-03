@@ -1,0 +1,74 @@
+{
+  "realm": "sigl",
+  "displayName": "Plateforme SIGL",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "Administrateur de la plate-forme" },
+      { "name": "HR", "description": "Responsable RH / chargé(e) de l'alternance" },
+      { "name": "MANAGEMENT", "description": "Direction / responsable du portefeuille de projets" },
+      { "name": "PROJECT_MANAGER", "description": "Chef de projet" },
+      { "name": "APPRENTICE", "description": "Apprenti" },
+      { "name": "MASTER", "description": "Maître d'apprentissage" },
+      { "name": "COLLABORATOR", "description": "Collaborateur, membre d'une équipe projet" },
+      { "name": "SCHOOL", "description": "École : tuteur pédagogique et contact école" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "sigl-frontend",
+      "name": "Client React SIGL",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": true,
+      "rootUrl": "${SIGL_FRONTEND_URL:http://localhost:5173}",
+      "baseUrl": "/",
+      "redirectUris": ["${SIGL_FRONTEND_URL:http://localhost:5173}/*"],
+      "webOrigins": ["${SIGL_FRONTEND_URL:http://localhost:5173}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${SIGL_FRONTEND_URL:http://localhost:5173}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "sigl-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "sigl-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}
