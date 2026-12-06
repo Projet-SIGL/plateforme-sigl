@@ -94,9 +94,9 @@ company periods.
 ## Shape and typography
 
 - **Corner radius**: 8 px (`shape.borderRadius`).
-- **Font**: Roboto, falling back to Helvetica / Arial (MUI's default font stack; the theme does
-  not override typography). MUI does not ship the Roboto files, so the font only shows once the
-  client loads it.
+- **Font**: Roboto, MUI's default font stack (the theme does not override typography). MUI does
+  not ship the font files: the client self-hosts them with `@fontsource/roboto` (weights 300,
+  400, 500 and 700, imported in `src/main.tsx`).
 
 ## Using the theme in code
 
