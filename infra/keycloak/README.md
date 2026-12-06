@@ -6,7 +6,7 @@ at startup from this folder.
 | File | Content | Imported in |
 |---|---|---|
 | `realm/sigl-realm.json` | Realm, the 8 roles of the glossary, the `sigl-frontend` client | Every environment |
-| `demo-users/sigl-users-0.json` | One demo account per role (`demo-admin`, `demo-hr`, `demo-management`, `demo-project-manager`, `demo-apprentice`, `demo-master`, `demo-collaborator`, `demo-school`) | Local and staging only, never production |
+| `demo-users/sigl-users-0.json` | One demo account per role (`demo-admin`, `demo-hr`, `demo-management`, `demo-project-manager`, `demo-apprentice`, `demo-master`, `demo-collaborator`, `demo-school`) | Local only: never staging or production |
 
 ## Realm settings
 
@@ -20,7 +20,12 @@ at startup from this folder.
   user name or e-mail. Brute-force protection: temporary lockout after 5 failures.
 - Self-registration is off: accounts are created by an administrator in the Keycloak
   admin console (stories A01 to A03). "Forgot password" is off until an SMTP server
-  is configured (story U02).
+  is configured (story U02), so acceptance test RT-32 cannot be run before then.
+- Allowed redirect and web origin: `${SIGL_FRONTEND_URL}` only (Vite dev server,
+  port 5173, by default). When the client is also served elsewhere (Nginx on port
+  3000, story T03), add that origin here and to the gateway's `SIGL_ALLOWED_ORIGINS`.
+- Demo accounts share one password and are for local development only. Staging and
+  production accounts are created in the admin console, with their own passwords.
 - Placeholders `${SIGL_FRONTEND_URL}` and `${SIGL_DEMO_USER_PASSWORD}` are replaced
   from environment variables at import time: no password is stored in the repository.
 

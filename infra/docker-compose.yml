@@ -46,7 +46,7 @@ services:
       - "8180:8080"
     volumes:
       - ./keycloak/realm/sigl-realm.json:/opt/keycloak/data/import/sigl-realm.json:ro
-      # Demo accounts, one per role: local and staging only, never production.
+      # Demo accounts, one per role, sharing one password: local only, never staging or production.
       - ./keycloak/demo-users/sigl-users-0.json:/opt/keycloak/data/import/sigl-users-0.json:ro
     depends_on:
       postgres-keycloak:

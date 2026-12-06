@@ -7,8 +7,14 @@ Single entry point of the React client (Spring Cloud Gateway, port 8080).
   `sigl-api` audience. Otherwise the answer is `401`.
 - Routes by URL prefix to the microservices and forwards the token unchanged:
   each service checks it again against the access rights matrix (Part 2 §6).
+- Enforces rule R7: a token whose only role is `SCHOOL` gets `403` on
+  `/api/projets`, `/api/ressources`, `/api/reunions` and `/api/documents`. Roles come
+  from `realm_access.roles`; a school contact who also holds another role keeps the
+  access of that role. Finer rights stay in the services.
+- Answers `503` (not `401`) when Keycloak is unreachable and no token can be checked,
+  so the client does not send the user back to the login page during an outage.
 - Never exposes the service-to-service routes `/internal/**` (`403`).
-- Applies CORS for the React client origins.
+- Applies CORS for the React client origins (any request header, no credentials).
 
 | Prefix | Service | Default URL |
 |---|---|---|
@@ -26,7 +32,7 @@ Single entry point of the React client (Spring Cloud Gateway, port 8080).
 | `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/sigl` | Expected `iss` claim |
 | `KEYCLOAK_JWK_SET_URI` | `${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/certs` | Realm public keys; set it when the gateway reaches Keycloak through an internal host name |
 | `SIGL_API_AUDIENCE` | `sigl-api` | Audience required in the token |
-| `SIGL_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | CORS origins, comma-separated |
+| `SIGL_ALLOWED_ORIGINS` | `http://localhost:5173` | CORS origins, comma-separated; must match the `sigl-frontend` web origins of the realm |
 | `APPRENTIS_SERVICE_URL`, `PROJETS_SERVICE_URL`, `RESSOURCES_SERVICE_URL`, `REUNIONS_DOCUMENTS_SERVICE_URL`, `APPRECIATIONS_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL` | see the table above | Service base URLs |
 
 ## Run and test
