@@ -10,10 +10,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.authentication.ServerAuthenticationEntryPointFailureHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
@@ -21,15 +25,36 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 /**
  * Entry checks of the platform: every {@code /api/**} call needs a valid Keycloak access token.
  *
- * <p>The gateway only authenticates. Role and object-level rights stay in each service,
- * according to the access rights matrix (Part 2 §6), even for a token accepted here.
+ * <p>The gateway enforces only the coarse rule R7 (the SCHOOL role never reaches project
+ * content). Finer role and object-level rights stay in each service, according to the
+ * access rights matrix (Part 2 §6), even for a request accepted here.
  */
 @Configuration
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
+    /** Services holding project content, closed to the SCHOOL role (rule R7). */
+    static final String[] PROJECT_CONTENT_PATHS = {
+            "/api/projets/**", "/api/ressources/**", "/api/reunions/**", "/api/documents/**"};
+
+    /**
+     * Every role except SCHOOL. Roles can be combined, so a school contact who also holds
+     * one of these roles keeps the access that role gives.
+     */
+    static final String[] ROLES_WITH_PROJECT_ACCESS = {
+            "ADMIN", "HR", "MANAGEMENT", "PROJECT_MANAGER", "APPRENTICE", "MASTER", "COLLABORATOR"};
+
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+        JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
+        jwtConverter.setJwtGrantedAuthoritiesConverter(new RealmRolesConverter());
+
+        KeycloakAwareEntryPoint entryPoint = new KeycloakAwareEntryPoint();
+        ServerAuthenticationEntryPointFailureHandler failureHandler =
+                new ServerAuthenticationEntryPointFailureHandler(entryPoint);
+        // By default a Keycloak outage is rethrown and ends as a 500; hand it to the entry point (503).
+        failureHandler.setRethrowAuthenticationServiceException(false);
+
         return http
                 // Stateless bearer-token API: no session cookie, so no CSRF token to protect.
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
@@ -39,9 +64,14 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // Service-to-service routes (Part 2 §4) are never exposed to the client.
                         .pathMatchers("/internal/**").denyAll()
+                        .pathMatchers(PROJECT_CONTENT_PATHS).hasAnyRole(ROLES_WITH_PROJECT_ACCESS)
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().denyAll())
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(withDefaults()))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(
+                                new ReactiveJwtAuthenticationConverterAdapter(jwtConverter)))
+                        .authenticationEntryPoint(entryPoint)
+                        .authenticationFailureHandler(failureHandler))
                 .build();
     }
 
@@ -57,7 +87,12 @@ public class SecurityConfig {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(properties.issuerUri()),
                 new AudienceValidator(properties.audience())));
-        return decoder;
+        // When Keycloak is unreachable the decoder fails with an IllegalStateException that
+        // escapes Spring Security (500). As a JwtException that is not a BadJwtException, it
+        // becomes an AuthenticationServiceException, answered 503 by KeycloakAwareEntryPoint.
+        return token -> decoder.decode(token).onErrorMap(
+                error -> !(error instanceof JwtException),
+                error -> new JwtException("Cannot fetch the Keycloak realm keys", error));
     }
 
     @Bean
@@ -65,7 +100,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(properties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        // Any request header: origins are whitelisted and no credentials (cookies) are allowed.
+        configuration.setAllowedHeaders(List.of(CorsConfiguration.ALL));
         configuration.setExposedHeaders(List.of("Location", "Content-Disposition"));
         configuration.setMaxAge(3600L);
 

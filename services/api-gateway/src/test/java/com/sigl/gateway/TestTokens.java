@@ -40,17 +40,25 @@ public final class TestTokens {
     }
 
     public String validToken() {
-        return token(ISSUER, List.of(AUDIENCE, "account"), Instant.now().plusSeconds(300));
+        return tokenWithRoles(List.of("APPRENTICE"));
+    }
+
+    public String tokenWithRoles(List<String> realmRoles) {
+        return token(ISSUER, List.of(AUDIENCE, "account"), Instant.now().plusSeconds(300), realmRoles);
     }
 
     public String token(String issuer, List<String> audience, Instant expiresAt) {
+        return token(issuer, audience, expiresAt, List.of("APPRENTICE"));
+    }
+
+    private String token(String issuer, List<String> audience, Instant expiresAt, List<String> realmRoles) {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .subject(UUID.randomUUID().toString())
                 .audience(audience)
                 .issueTime(Date.from(expiresAt.minusSeconds(300)))
                 .expirationTime(Date.from(expiresAt))
-                .claim("realm_access", Map.of("roles", List.of("APPRENTICE")))
+                .claim("realm_access", Map.of("roles", realmRoles))
                 .build();
         try {
             SignedJWT jwt = new SignedJWT(

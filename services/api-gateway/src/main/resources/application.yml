@@ -41,7 +41,7 @@ sigl:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/sigl}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:${sigl.security.issuer-uri}/protocol/openid-connect/certs}
     audience: ${SIGL_API_AUDIENCE:sigl-api}
-    allowed-origins: ${SIGL_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+    allowed-origins: ${SIGL_ALLOWED_ORIGINS:http://localhost:5173}
 
 management:
   endpoints:

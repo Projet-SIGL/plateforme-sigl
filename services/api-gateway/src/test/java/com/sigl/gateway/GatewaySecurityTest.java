@@ -157,6 +157,74 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void rejectsTokenSignedWithAnotherKey() {
+        String token = new TestTokens().validToken();
+
+        client.get().uri("/api/projets")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void rejectsMalformedBearerValue() {
+        client.get().uri("/api/projets")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt")
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().valueMatches(HttpHeaders.WWW_AUTHENTICATE, "Bearer.*");
+    }
+
+    @ParameterizedTest(name = "SCHOOL only is refused on {0} (R7)")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToSchoolRole(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of("SCHOOL")))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void letsSchoolRoleReachTheApprenticeCalendar() {
+        client.get().uri("/api/apprentis/42/calendrier")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of("SCHOOL")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void keepsProjectAccessForSchoolContactWithAnotherRole() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION,
+                        "Bearer " + TOKENS.tokenWithRoles(List.of("SCHOOL", "COLLABORATOR")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void refusesProjectContentToTokenWithoutRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of()))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void allowsAnyRequestHeaderInPreflight() {
+        client.options().uri("/api/projets")
+                .header(HttpHeaders.ORIGIN, FRONTEND_ORIGIN)
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, HttpMethod.PUT.name())
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization, x-correlation-id, if-match")
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
     void neverExposesInternalRoutes() {
         client.get().uri("/internal/projets/12/membres")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.validToken())
