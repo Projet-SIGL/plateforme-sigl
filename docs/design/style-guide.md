@@ -14,9 +14,12 @@ everyone who does not read TypeScript. If a value differs between this page and 
   levels (slate, violet, magenta). A "Confidential" badge must never read as an error.
 - **Colour is never the only signal.** Every visibility badge and every status carries an icon
   and a text label as well as its colour (WCAG 1.4.1).
-- **Contrast: WCAG 2.1 AA in both schemes.** At least 4.5:1 for text, 3:1 for non-text
-  indicators (borders, calendar accent bars). `npm run check:contrast` (in `frontend/`) fails if
-  any pair drops below these thresholds.
+- **Contrast: WCAG 2.1 AA in both schemes** for text pairs, status colours and calendar
+  accents: at least 4.5:1 for text and 3:1 for calendar accent bars. `npm run check:contrast`
+  (in `frontend/`) fails if any of these pairs drops below its threshold.
+  Disabled text (`text.disabled`) and decorative dividers (`divider`) are exempt and fall below
+  these ratios. Borders that identify a control (inputs, outlined buttons) need 3:1
+  (WCAG 1.4.11); no theme token or check covers them yet.
 - **Light and dark schemes** are both mandatory: every mock-up and screen must work in both.
 
 ## Main and status colours
@@ -91,7 +94,9 @@ company periods.
 ## Shape and typography
 
 - **Corner radius**: 8 px (`shape.borderRadius`).
-- **Font**: Roboto, the MUI default; the theme does not override typography.
+- **Font**: Roboto, falling back to Helvetica / Arial (MUI's default font stack; the theme does
+  not override typography). MUI does not ship the Roboto files, so the font only shows once the
+  client loads it.
 
 ## Using the theme in code
 
