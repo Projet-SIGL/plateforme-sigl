@@ -1,0 +1,56 @@
+# Local development stack (Part 5 of the specification).
+# For now it only holds Keycloak and its database (story U01, #31); the
+# containerization of the services is story T03 (#49).
+#
+# Usage, from the repository root:
+#   cp infra/.env.example infra/.env   # then set your own values
+#   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
+
+name: sigl
+
+services:
+  postgres-keycloak:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: ${KEYCLOAK_DB_USER:?set KEYCLOAK_DB_USER in infra/.env}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in infra/.env}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # start-dev serves plain HTTP and is for local use only; staging and
+    # production run "start" behind HTTPS (Part 5).
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/keycloak
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in infra/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in infra/.env}
+      # Tokens must carry the same "iss" whether they are checked from the host
+      # or from another container, so the public URL is fixed here.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      SIGL_FRONTEND_URL: ${SIGL_FRONTEND_URL:-http://localhost:5173}
+      SIGL_DEMO_USER_PASSWORD: ${SIGL_DEMO_USER_PASSWORD:?set SIGL_DEMO_USER_PASSWORD in infra/.env}
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/realm/sigl-realm.json:/opt/keycloak/data/import/sigl-realm.json:ro
+      # Demo accounts, one per role, sharing one password: local only, never staging or production.
+      - ./keycloak/demo-users/sigl-users-0.json:/opt/keycloak/data/import/sigl-users-0.json:ro
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
+
+volumes:
+  keycloak-db-data:
