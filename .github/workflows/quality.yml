@@ -35,6 +35,11 @@ jobs:
         run: |
           echo "services=$(ls services/*/pom.xml 2>/dev/null | wc -l)" >> "$GITHUB_OUTPUT"
           if [ -f frontend/package.json ]; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
+          # Only scan folders that exist, so the check does not fail on a repository without services/ or frontend/
+          sources=""
+          [ -d services ] && sources="services"
+          [ -d frontend/src ] && sources="${sources:+$sources,}frontend/src"
+          echo "sources=${sources:-.}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java
         if: steps.detect.outputs.services != '0'
@@ -70,10 +75,12 @@ jobs:
 
       - name: SonarQube analysis
         if: github.event.pull_request.head.repo.fork != true
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: sonarsource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         with:
           args: >
+            -Dsonar.sources=${{ steps.detect.outputs.sources }}
+            -Dsonar.tests=${{ steps.detect.outputs.sources }}
             -Dsonar.qualitygate.wait=${{ vars.SONAR_GATE_BLOCKING == 'true' }}
