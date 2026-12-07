@@ -1,6 +1,6 @@
 @startuml sequence-appraisal-summary-1
 ' Partie 1 §3 - Saisie d'une appréciation et génération de la fiche de synthèse (1/2)
-' Brouillon v0.2. Sources : gabarit, user stories C12, M04, R08, règle R3, glossaire (états d'une
+' Brouillon v0.3. Sources : gabarit, user stories C12, M04, R08, règle R3, hypothèse H-D03, glossaire (états d'une
 ' Appréciation), dictionnaire de données et découpage de Gaëtan (service Appréciations :
 ' /api/appreciations/**, /api/syntheses/** ; PostgreSQL ; binaires dans MinIO / Azure Blob).
 ' Endpoints marqués (proposition) : à valider avec Adam (Partie 2 §4).
@@ -36,7 +36,13 @@ CP -> UI : Remplir la grille de compétences\n(/apprentis/:id/evaluations)
 UI -> GW : POST /api/appreciations (proposition)\n{apprentiId, projetId, periode, criteres}\n+ JWT
 GW -> APR : Jeton vérifié, routage
 activate APR
-APR -> APR : Vérifier R3 : le chef de projet a encadré\nl'apprenti (affectations reçues via ApprentiAffecté)
+APR -> APR : Vérifier R3 : une affectation « Validée » ou « Terminée »\nsur un projet du chef de projet chevauche la période\n(reçue via AffectationDécidée ; ApprentiAffecté ne suffit pas)
+
+note right of APR
+  Hypothèse H-D03 (en attente de validation) :
+  une affectation seulement « Proposée »
+  ne prouve pas l'encadrement (RT-28).
+end note
 
 alt R3 non respectée
   APR --> GW : 403 Forbidden
@@ -65,7 +71,7 @@ end
 ref over CP, NOT
   Même enchaînement pour le maître d'apprentissage à la fin de chaque période (M04).
   Contrôle R3 : le service Appréciations vérifie auprès du service Apprentis
-  (GET /api/apprentis/{id}) qu'il est bien le maître de l'apprenti.
+  (GET /internal/apprentis/{id}/references, compte de service) qu'il est bien le maître de l'apprenti.
 end ref
 
 == 2. Génération de la fiche de synthèse par le RH (R08) ==

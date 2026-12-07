@@ -1,8 +1,9 @@
 @startuml activity-project-lifecycle
 ' Partie 1 §4 - Diagramme d'activités : cycle de vie d'un projet (de la création à l'archivage)
-' Brouillon v0.1. Sources : figure « Le cycle de vie d'un projet sur la plate-forme » (sujet, p. 12),
+' Brouillon v0.2. Sources : figure « Le cycle de vie d'un projet sur la plate-forme » (sujet, p. 12),
 ' glossaire (états d'un Projet : Brouillon, En cours, Suspendu, Clôturé, Archivé),
-' user stories C01-C05, C14, M02, M04, M05, R09, CU du responsable RH (transmission de la fiche).
+' user stories C01-C05, C14, M02, M04, M05, R08, R09, CU du responsable RH (transmission de la fiche),
+' tableau d'API (Partie 2 §4 : POST /api/syntheses, PATCH /api/projets/{id}/etat), décision D05.
 ' Les objets « Projet [état] » doivent rester identiques au diagramme d'états d'Adam (Partie 1 §5).
 
 title Cycle de vie d'un projet (de la création à l'archivage)
@@ -84,6 +85,7 @@ repeat
   fork again
     |Maître d'apprentissage|
     :Suivre l'avancement\net consulter les documents;
+    :<<appréciation>>\nCompléter l'appréciation de la période\n(fin de chaque période, M04);
   fork again
     |Responsable RH / Entreprise|
     :Suivre le tableau de bord\ndes affectations et des alertes;
@@ -93,6 +95,7 @@ repeat
   if (Suspension nécessaire ?) then (oui)
     :Suspendre le projet;
     #E8F0FE:**Projet** [Suspendu];
+    :Attendre la décision de reprise\n(aucun travail sur le projet);
     :Reprendre le projet;
     #E8F0FE:**Projet** [En cours];
   else (non)
@@ -102,20 +105,25 @@ repeat while (Travaux du projet terminés ?) is (non) not (oui)
 ' ===================== 4. Clôture et appréciation =====================
 fork
   |Chef de projet|
-  :<<appréciation>>\nSaisir l'appréciation de l'apprenti\n(grille de compétences);
+  :<<appréciation>>\nSaisir l'appréciation de l'apprenti\n(grille de compétences, R3);
 fork again
   |Maître d'apprentissage|
-  :<<appréciation>>\nCompléter l'appréciation\n(grille de compétences);
+  :<<appréciation>>\nCompléter l'appréciation\nde la dernière période;
 end fork
 
-|Apprenti|
-:<<fiche de synthèse>>\nFiche de synthèse générée\net consultable par l'apprenti;
+|Responsable RH / Entreprise|
+:<<fiche de synthèse>>\nGénérer la fiche de synthèse\n(POST /api/syntheses);
 
 |Maître d'apprentissage|
 :Valider la fiche de synthèse;
 
-|Responsable RH / Entreprise|
-:Transmettre la fiche de synthèse à l'école;
+fork
+  |Apprenti|
+  :Consulter la fiche de synthèse\n(lecture refusée avant la validation);
+fork again
+  |Responsable RH / Entreprise|
+  :Transmettre la fiche de synthèse à l'école;
+end fork
 
 fork
   |École|
@@ -130,8 +138,16 @@ end fork
 
 stop
 
+floating note left
+  Les appréciations sont saisies à la fin de chaque
+  période d'alternance (R3, M04), pas seulement
+  à la clôture du projet.
+end note
+
 floating note right
-  Hypothèses à valider avec le PPO :
+  Hypothèses à valider avec le PPO
+  (D05 : ce diagramme et le diagramme d'états
+  font référence pour le cycle de vie) :
   1. « Lancer le projet » (Brouillon → En cours) :
      déclencheur et conditions non décrits.
   2. Suspendre / reprendre : état cité dans
@@ -139,7 +155,12 @@ floating note right
   3. Clôture et archivage : faits par le chef de
      projet (story C14, CU « Clôturer le projet »),
      alors que la figure du sujet les place
-     dans le couloir RH / Entreprise.
+     dans le couloir RH / Entreprise, et que le
+     tableau d'API réserve l'archivage et la
+     réouverture à ADMIN (PATCH /api/projets/{id}/etat).
+     À trancher avec Hugo.
+  4. Une affectation est-elle refusée sur un projet
+     Suspendu, Clôturé ou Archivé ?
 end note
 
 @enduml

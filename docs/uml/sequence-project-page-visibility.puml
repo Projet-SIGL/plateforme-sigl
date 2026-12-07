@@ -1,11 +1,11 @@
 @startuml sequence-project-page-visibility
 ' Partie 1 §3 - Diagramme de séquences : consultation de la page d'un projet selon le niveau de visibilité
-' Brouillon v0.1. Sources : gabarit (contrôle des droits, agrégation des données des services Projets
+' Brouillon v0.2. Sources : gabarit (contrôle des droits, agrégation des données des services Projets
 ' et Ressources), règles R7 (école sans accès aux projets) et R8 (trois niveaux de visibilité),
-' dictionnaire de données (Projet.niveauVisibilite, Équipe.idMembres, AutorisationProjet),
+' dictionnaire de données (Project.visibilityLevel, Team.memberIds, Project.authorizedUserIds),
 ' découpage de Gaëtan (agrégation côté client React ; Ressources sous /api/ressources/**,
-' option B), user stories P04, C09, A06, arbre de navigation (route /projets/:id).
-' Endpoint marqué (proposition) : à valider avec Adam (Partie 2 §4).
+' option B), user stories P04, C09, A06, arbre de navigation (route /projets/:id),
+' Partie 2 §4 (routes /internal/**) et §6 (matrice des droits), RT-12, RT-26.
 ' Routage : option B retenue, chaque service n'utilise que son propre préfixe (/api/ressources/** pour Ressources).
 
 scale 2
@@ -35,24 +35,26 @@ autonumber "<b>[0]"
 
 U -> UI : Ouvrir la page d'un projet
 UI -> GW : GET /api/projets/{id} + JWT
-GW -> GW : Vérifier le JWT
+GW -> GW : Vérifier le JWT (signature, expiration,\németteur, audience sigl-api)
+GW -> PRJ : Routage (jeton transmis : identité et rôles)
+activate PRJ
 
-alt Rôle ECO (R7 : l'école n'accède jamais aux projets)
-  GW --> UI : 403 Forbidden
+alt Rôle SCHOOL (R7 : l'école n'accède jamais aux projets)
+  PRJ --> GW : 403 Forbidden
+  GW --> UI : 403
   UI --> U : « Accès non autorisé »
 else Autre rôle
-  GW -> PRJ : Routage (identité et rôles transmis)
-  activate PRJ
   PRJ -> PRJ : Lire le projet : niveau de visibilité,\néquipes, chef de projet, autorisations nominatives
 
   note right of PRJ
     R8 - accès autorisé si :
-    • PUBLIC_INTERNE : tout collaborateur ;
-    • RESTREINT : membre d'une équipe du projet,
+    • INTERNAL_PUBLIC : tout collaborateur ;
+    • RESTRICTED : membre d'une équipe du projet,
       son responsable, la direction ;
-    • CONFIDENTIEL : personne autorisée
-      nominativement (AutorisationProjet),
-      chef de projet ou administrateur.
+    • CONFIDENTIAL : chef de projet et personnes
+      autorisées nominativement (authorizedUserIds, A06).
+      Un administrateur est refusé tant qu'il
+      n'est pas ajouté à cette liste.
   end note
 
   alt Accès refusé par R8
@@ -70,7 +72,7 @@ else Autre rôle
       UI -> GW : GET /api/ressources/projets/{id}/architecture + JWT
       GW -> RES : Routage vers Ressources
       activate RES
-      RES -> PRJ : GET /api/projets/{id}/acces?utilisateur= (proposition)\n(résultat mis en cache quelques minutes)
+      RES -> PRJ : GET /internal/projets/{id}/acces?utilisateur=\n(compte de service ; pas de cache, pour qu'un retrait\nd'accès (A06) s'applique tout de suite : RT-12, RT-26)
       PRJ --> RES : autorisé
       RES -> RES : Lire l'architecture en cours\net les ressources
       RES --> GW : 200 OK : schéma, composants, ressources
@@ -80,7 +82,7 @@ else Autre rôle
       UI -> GW : GET /api/ressources/projets/{id}/depots + JWT
       GW -> RES : Routage vers Ressources
       activate RES
-      RES -> PRJ : GET /api/projets/{id}/acces?utilisateur= (proposition)
+      RES -> PRJ : GET /internal/projets/{id}/acces?utilisateur=\n(compte de service)
       PRJ --> RES : autorisé
       RES -> GH : Derniers commits et pull requests\n(API REST GitHub, délai + disjoncteur)
       alt GitHub disponible

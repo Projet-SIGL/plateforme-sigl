@@ -1,8 +1,8 @@
 @startuml sequence-appraisal-summary-2
 ' Partie 1 §3 - Saisie d'une appréciation et génération de la fiche de synthèse (2/2)
-' Brouillon v0.2. Sources : user stories M05, R08, E02, E04, P08, règle R9 (transmission seulement
+' Brouillon v0.3. Sources : user stories M05, R08, E02, E04, P08, hypothèses H-D01 et H-D02, règle R9 (transmission seulement
 ' après validation par le maître, 409 sinon), règle R7 (l'école ne voit que les fiches de synthèse),
-' dictionnaire de données (FicheSynthèse : valideeParMaitre, transmiseEcole), découpage de Gaëtan
+' dictionnaire de données (AppraisalSummary : validatedByMaster, sentToSchool), découpage de Gaëtan
 ' (service Appréciations : /api/syntheses/**).
 ' Endpoints marqués (proposition) : à valider avec Adam (Partie 2 §4).
 
@@ -38,7 +38,7 @@ MA -> UI : Consulter la fiche, puis « Valider »
 UI -> GW : POST /api/syntheses/{id}/validation\n(proposition) + JWT
 GW -> APR : Jeton vérifié, routage
 activate APR
-APR -> APP : GET /api/apprentis/{id}
+APR -> APP : GET /internal/apprentis/{id}/references\n(compte de service)
 APP --> APR : maître de l'apprenti
 
 alt N'est pas le maître de l'apprenti
@@ -46,7 +46,15 @@ alt N'est pas le maître de l'apprenti
   GW --> UI : 403
   UI --> MA : « Action non autorisée »
 else Maître de l'apprenti
-  APR -> APR : valideeParMaitre = true ;\nappréciations de la période « Validée »
+  APR -> APR : validatedByMaster = true ;\nappréciations de la période VALIDATED
+
+  note right of APR
+    Hypothèse H-D02 (en attente de validation) :
+    la validation de la fiche fait passer les
+    appréciations qu'elle regroupe à VALIDATED ;
+    pas de validation individuelle séparée.
+  end note
+
   APR --> GW : 200 OK
   deactivate APR
   GW --> UI : 200 OK
@@ -65,7 +73,7 @@ alt Fiche non validée par le maître (R9)
   GW --> UI : 409
   UI --> RH : « La fiche doit d'abord\nêtre validée par le maître »
 else Fiche validée
-  APR -> APR : transmiseEcole = true
+  APR -> APR : sentToSchool = true
   APR ->> MQ : FicheSyntheseTransmise (proposition)\n{ficheId, apprentiId, ecoleId}
   APR --> GW : 200 OK
   deactivate APR
@@ -79,10 +87,18 @@ end
 
 ECO -> UI : Consulter la fiche de synthèse
 UI -> GW : GET /api/syntheses/{id} (proposition)\n+ JWT
-GW -> APR : Jeton vérifié (rôle ECO), routage
+GW -> APR : Jeton vérifié, routage
 activate APR
-APR -> APP : GET /api/apprentis/{id}
+APR -> APR : Rôle SCHOOL dans le jeton
+APR -> APP : GET /internal/apprentis/{id}/references\n(compte de service)
 APP --> APR : école de l'apprenti
+
+note right of APR
+  Hypothèse H-D01 (en attente de validation) :
+  l'école ne lit la fiche qu'après sa transmission
+  par le RH (sentToSchool = true).
+end note
+
 
 alt École qui ne suit pas l'apprenti, ou fiche non transmise
   APR --> GW : 403 Forbidden
