@@ -43,31 +43,16 @@ public class Project {
   }
 
   /**
-   * Applies a lifecycle action (state diagram, Part 1 §5). Closing needs no open task (hypothesis
-   * H-D05) and reopening needs an administrator and a reason.
+   * Applies a lifecycle action of the project state diagram (Part 1 §5). Decision D05: no rule
+   * beyond the diagram, so there is no guard on open tasks and no reason is required to reopen.
    */
-  public void apply(ProjectAction action, boolean admin, String reason, boolean hasOpenWork) {
+  public void apply(ProjectAction action) {
     switch (action) {
       case START -> move(ProjectStatus.DRAFT, ProjectStatus.IN_PROGRESS);
       case SUSPEND -> move(ProjectStatus.IN_PROGRESS, ProjectStatus.SUSPENDED);
       case RESUME -> move(ProjectStatus.SUSPENDED, ProjectStatus.IN_PROGRESS);
-      case CLOSE -> {
-        requireState(ProjectStatus.IN_PROGRESS, "close");
-        if (hasOpenWork) {
-          throw new IllegalTransitionException("The project still has open tasks");
-        }
-        status = ProjectStatus.CLOSED;
-      }
-      case REOPEN -> {
-        requireState(ProjectStatus.CLOSED, "reopen");
-        if (!admin) {
-          throw new ForbiddenActionException("Only an administrator reopens a closed project");
-        }
-        if (reason == null || reason.isBlank()) {
-          throw new InvalidRequestException("Reopening a project needs a reason");
-        }
-        status = ProjectStatus.IN_PROGRESS;
-      }
+      case CLOSE -> move(ProjectStatus.IN_PROGRESS, ProjectStatus.CLOSED);
+      case REOPEN -> move(ProjectStatus.CLOSED, ProjectStatus.IN_PROGRESS);
       case ARCHIVE -> {
         if (status != ProjectStatus.CLOSED && status != ProjectStatus.DRAFT) {
           throw new IllegalTransitionException("Cannot archive a project in state " + status);

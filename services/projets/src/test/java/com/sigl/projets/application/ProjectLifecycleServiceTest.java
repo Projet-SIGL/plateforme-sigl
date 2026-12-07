@@ -6,7 +6,6 @@ import static org.mockito.Mockito.when;
 
 import com.sigl.projets.application.TeamService.Actor;
 import com.sigl.projets.domain.ForbiddenActionException;
-import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.NotFoundException;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.ProjectAction;
@@ -27,7 +26,6 @@ import org.mockito.quality.Strictness;
 class ProjectLifecycleServiceTest {
 
   @Mock ProjectRepository projects;
-  @Mock OpenWorkPort openWork;
 
   private ProjectLifecycleService service;
   private final UUID manager = UUID.randomUUID();
@@ -35,43 +33,33 @@ class ProjectLifecycleServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new ProjectLifecycleService(projects, openWork);
+    service = new ProjectLifecycleService(projects);
     when(projects.findById(project.getId())).thenReturn(Optional.of(project));
-    project.apply(ProjectAction.START, false, null, false);
+    project.apply(ProjectAction.START);
   }
 
   @Test
   void theManagerClosesThenArchives() {
     Actor actor = new Actor(manager, false);
 
-    service.apply(actor, project.getId(), ProjectAction.CLOSE, null);
-    service.apply(actor, project.getId(), ProjectAction.ARCHIVE, null);
+    service.apply(actor, project.getId(), ProjectAction.CLOSE);
+    service.apply(actor, project.getId(), ProjectAction.ARCHIVE);
 
     assertThat(project.getStatus()).isEqualTo(ProjectStatus.ARCHIVED);
   }
 
   @Test
-  void closingIsRefusedWhileTasksAreOpen() {
-    when(openWork.hasOpenWork(project.getId())).thenReturn(true);
-
-    assertThatThrownBy(
-            () -> service.apply(new Actor(manager, false), project.getId(), ProjectAction.CLOSE, null))
-        .isInstanceOf(IllegalTransitionException.class);
-    assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
-  }
-
-  @Test
   void anotherManagerCannotChangeTheState() {
     assertThatThrownBy(
-            () -> service.apply(new Actor(UUID.randomUUID(), false), project.getId(), ProjectAction.CLOSE, null))
+            () -> service.apply(new Actor(UUID.randomUUID(), false), project.getId(), ProjectAction.CLOSE))
         .isInstanceOf(ForbiddenActionException.class);
   }
 
   @Test
   void anAdminReopensAClosedProject() {
-    service.apply(new Actor(manager, false), project.getId(), ProjectAction.CLOSE, null);
+    service.apply(new Actor(manager, false), project.getId(), ProjectAction.CLOSE);
 
-    service.apply(new Actor(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN, "mistake");
+    service.apply(new Actor(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN);
 
     assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
   }
@@ -79,7 +67,7 @@ class ProjectLifecycleServiceTest {
   @Test
   void reportsAnUnknownProject() {
     assertThatThrownBy(
-            () -> service.apply(new Actor(manager, false), UUID.randomUUID(), ProjectAction.CLOSE, null))
+            () -> service.apply(new Actor(manager, false), UUID.randomUUID(), ProjectAction.CLOSE))
         .isInstanceOf(NotFoundException.class);
   }
 }

@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/projets")
 class ProjectStateController {
 
-  record StateRequest(@NotNull ProjectAction action, String reason) {}
+  record StateRequest(@NotNull ProjectAction action) {}
 
   record StateResponse(UUID id, ProjectStatus status) {}
 
@@ -41,7 +41,7 @@ class ProjectStateController {
       @Valid @RequestBody StateRequest request) {
     boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     Project project =
-        service.apply(new Actor(UUID.fromString(jwt.getSubject()), admin), id, request.action(), request.reason());
+        service.apply(new Actor(UUID.fromString(jwt.getSubject()), admin), id, request.action());
     return new StateResponse(project.getId(), project.getStatus());
   }
 }

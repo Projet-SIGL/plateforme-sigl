@@ -14,22 +14,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProjectLifecycleService {
 
   private final ProjectRepository projects;
-  private final OpenWorkPort openWork;
 
-  public ProjectLifecycleService(ProjectRepository projects, OpenWorkPort openWork) {
+  public ProjectLifecycleService(ProjectRepository projects) {
     this.projects = projects;
-    this.openWork = openWork;
   }
 
   @Transactional
-  public Project apply(Actor actor, UUID projectId, ProjectAction action, String reason) {
+  public Project apply(Actor actor, UUID projectId, ProjectAction action) {
     Project project =
         projects.findById(projectId).orElseThrow(() -> new NotFoundException("Project not found"));
     if (!actor.admin() && !project.isManagedBy(actor.userId())) {
       throw new ForbiddenActionException("Only the project manager changes the project state");
     }
-    boolean needsGuard = action == ProjectAction.CLOSE;
-    project.apply(action, actor.admin(), reason, needsGuard && openWork.hasOpenWork(projectId));
+    project.apply(action);
     return project;
   }
 }
