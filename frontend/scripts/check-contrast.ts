@@ -1,6 +1,6 @@
 /**
  * Verifies that every colour pair of the SIGL theme meets WCAG 2.1 AA.
- * Text pairs need 4.5:1; non-text indicators (borders, calendar accents) need 3:1.
+ * Text pairs need 4.5:1; non-text indicators (control borders, calendar accents) need 3:1.
  * Run with: npx tsx scripts/check-contrast.ts  (exits with code 1 on any failure)
  */
 import { darkPalette, lightPalette } from '../src/theme/theme';
@@ -34,6 +34,7 @@ for (const [schemeName, palette] of Object.entries(schemes)) {
   for (const surface of surfaces) {
     pairs.push(['text.primary', palette.text.primary, surface, TEXT_RATIO]);
     pairs.push(['text.secondary', palette.text.secondary, surface, TEXT_RATIO]);
+    pairs.push(['controlBorder', palette.controlBorder, surface, NON_TEXT_RATIO]);
   }
 
   for (const name of ['primary', 'secondary', 'success', 'warning', 'error', 'info'] as const) {
@@ -42,6 +43,8 @@ for (const [schemeName, palette] of Object.entries(schemes)) {
     pairs.push([`${name}.main on paper`, color.main, palette.background.paper, TEXT_RATIO]);
     pairs.push([`${name}.contrastText on main`, color.contrastText, color.main, TEXT_RATIO]);
     pairs.push([`${name}.contrastText on dark`, color.contrastText, color.dark, TEXT_RATIO]);
+    // Outlined buttons draw their border in `main` (see the MuiButton override in theme.ts).
+    pairs.push([`${name}.main border on default`, color.main, palette.background.default, NON_TEXT_RATIO]);
   }
 
   for (const name of ['success', 'warning', 'error', 'info'] as const) {
