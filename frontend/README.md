@@ -8,6 +8,23 @@ Folder organization follows Part 2 §3 of the specification document; contributi
 
 Node.js 24 (see `.nvmrc`; `nvm use` picks it up). The development server always runs on port 5173.
 
+## Configuration
+
+Copy `.env.example` to `.env.local` (ignored by Git) before `npm run dev`: the application stops at
+startup if a variable is missing. The defaults match the local stack of `infra/` (Keycloak on port
+8180, realm `sigl`, public client `sigl-frontend`). These values are public; never put a secret in a
+`VITE_` variable, since Vite copies them into the bundle.
+
+## Authentication
+
+- `KeycloakProvider` checks for an existing single sign-on session (Authorization Code + PKCE) and
+  refreshes the access token before it expires. Read the session with `useAuth()`.
+- Wrap each page in `<ProtectedRoute allowedRoles={[...]}>` with the roles of the navigation tree
+  (Part 1 §6). Anonymous users go to the Keycloak login page; users without an allowed role see
+  "Accès refusé". The gateway and the services check rights again: this is only the interface.
+- API calls go through `useApiClient()` inside TanStack Query hooks: it targets the gateway and adds
+  the `Authorization: Bearer` header.
+
 ## Commands
 
 | Command | Purpose |
