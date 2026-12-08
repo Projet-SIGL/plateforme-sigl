@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -33,6 +34,13 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 class GatewaySecurityTest {
 
     private static final String FRONTEND_ORIGIN = "http://localhost:5173";
+
+    /**
+     * Roles Keycloak adds to every account through the {@code default-roles-sigl} composite,
+     * so real tokens carry them next to the business role.
+     */
+    private static final List<String> KEYCLOAK_DEFAULT_ROLES =
+            List.of("default-roles-sigl", "offline_access", "uma_authorization");
 
     private static final TestTokens TOKENS = new TestTokens();
     private static final MockWebServer KEYCLOAK = new MockWebServer();
@@ -189,6 +197,42 @@ class GatewaySecurityTest {
                 .expectStatus().isForbidden();
     }
 
+    @ParameterizedTest(name = "SCHOOL with the Keycloak default roles is refused on {0} (R7)")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToSchoolRoleWithKeycloakDefaultRoles(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL")))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @ParameterizedTest(name = "Keycloak default roles alone are refused on {0}")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToKeycloakDefaultRolesOnly(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(KEYCLOAK_DEFAULT_ROLES))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void keepsProjectAccessForBusinessRoleWithKeycloakDefaultRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("APPRENTICE")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
     @Test
     void letsSchoolRoleReachTheApprenticeCalendar() {
         client.get().uri("/api/apprentis/42/calendrier")
@@ -256,5 +300,9 @@ class GatewaySecurityTest {
     void exposesHealthWithoutToken() {
         client.get().uri("/actuator/health").exchange()
                 .expectStatus().isOk();
+    }
+
+    private static List<String> withDefaultRoles(String businessRole) {
+        return Stream.concat(Stream.of(businessRole), KEYCLOAK_DEFAULT_ROLES.stream()).toList();
     }
 }
