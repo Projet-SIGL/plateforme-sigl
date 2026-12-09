@@ -119,6 +119,8 @@ class GatewaySecurityTest {
             "/api/notifications, NOTIFICATIONS"
     })
     void routesValidRequestToItsServiceWithTheToken(String path, String service) throws InterruptedException {
+        // Other tests that get a 200 leave their forwarded request in the same fake server.
+        discardRecordedRequests(SERVICES.get(service));
         String token = TOKENS.validToken();
 
         client.get().uri(path)
@@ -234,6 +236,23 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void letsSchoolRoleWithKeycloakDefaultRolesReachTheApprenticeCalendar() {
+        client.get().uri("/api/apprentis/42/calendrier")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void keepsProjectAccessForSchoolContactWithAnotherRoleAndKeycloakDefaultRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION,
+                        "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL", "COLLABORATOR")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
     void letsSchoolRoleReachTheApprenticeCalendar() {
         client.get().uri("/api/apprentis/42/calendrier")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of("SCHOOL")))
@@ -302,7 +321,13 @@ class GatewaySecurityTest {
                 .expectStatus().isOk();
     }
 
-    private static List<String> withDefaultRoles(String businessRole) {
-        return Stream.concat(Stream.of(businessRole), KEYCLOAK_DEFAULT_ROLES.stream()).toList();
+    private static void discardRecordedRequests(MockWebServer server) throws InterruptedException {
+        while (server.takeRequest(0, TimeUnit.MILLISECONDS) != null) {
+            // Only empties the queue.
+        }
+    }
+
+    private static List<String> withDefaultRoles(String... businessRoles) {
+        return Stream.concat(Stream.of(businessRoles), KEYCLOAK_DEFAULT_ROLES.stream()).toList();
     }
 }
