@@ -19,7 +19,9 @@ if (!rootElement) {
 
 // Created once, outside React, so that re-renders and StrictMode never create a second instance.
 const keycloak = createKeycloakClient();
-const queryClient = createQueryClient();
+const queryClient = createQueryClient(() => {
+  keycloak.login().catch((error: unknown) => console.error('Keycloak login redirect failed', error));
+});
 
 createRoot(rootElement).render(
   <StrictMode>

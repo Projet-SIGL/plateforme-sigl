@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { ApiError } from './apiClient';
 
 const MAX_RETRIES = 3;
@@ -11,8 +11,23 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < MAX_RETRIES;
 }
 
-export function createQueryClient(): QueryClient {
+/**
+ * @param onUnauthorized called once when the gateway answers 401 (token revoked, realm
+ *   restarted): the session is no longer valid, so the user must log in again.
+ */
+export function createQueryClient(onUnauthorized: () => void): QueryClient {
+  // Several queries usually fail together; one redirect to the login page is enough.
+  let loginRequested = false;
+  const handleError = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 401 && !loginRequested) {
+      loginRequested = true;
+      onUnauthorized();
+    }
+  };
+
   return new QueryClient({
+    queryCache: new QueryCache({ onError: handleError }),
+    mutationCache: new MutationCache({ onError: handleError }),
     defaultOptions: {
       queries: { retry: shouldRetry },
     },

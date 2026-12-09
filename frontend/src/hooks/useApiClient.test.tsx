@@ -6,6 +6,7 @@ import { useApiClient } from './useApiClient';
 
 const auth: AuthState = {
   isInitialized: true,
+  isUnavailable: false,
   isAuthenticated: true,
   roles: ['HR'],
   userName: 'Demo HR',

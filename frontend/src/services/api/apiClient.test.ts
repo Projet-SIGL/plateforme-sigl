@@ -57,6 +57,30 @@ describe('createApiClient', () => {
     expect((error as ApiError).status).toBe(403);
   });
 
+  it('keeps the ProblemDetail body so that the interface can show its message', async () => {
+    const problem = { status: 409, detail: 'Taux total supérieur à 100 %', totalRate: 120 };
+    mockFetch(Response.json(problem, { status: 409, headers: { 'Content-Type': 'application/problem+json' } }));
+    const request = createApiClient(BASE_URL, async () => 'token-1');
+
+    const error = await request('/projets/12/affectations', { method: 'POST', body: '{}' }).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect((error as ApiError).body).toEqual(problem);
+  });
+
+  it('keeps a non-JSON error body as text and an empty one as undefined', async () => {
+    const request = createApiClient(BASE_URL, async () => 'token-1');
+
+    mockFetch(new Response('Bad Gateway', { status: 502 }));
+    const textError = await request('/projets').catch((caught: unknown) => caught);
+    mockFetch(new Response(null, { status: 404 }));
+    const emptyError = await request('/projets/99').catch((caught: unknown) => caught);
+
+    expect((textError as ApiError).body).toBe('Bad Gateway');
+    expect((emptyError as ApiError).body).toBeUndefined();
+  });
+
   it('does not call the gateway without a token', async () => {
     const fetchMock = mockFetch(Response.json({}));
     const request = createApiClient(BASE_URL, async () => {

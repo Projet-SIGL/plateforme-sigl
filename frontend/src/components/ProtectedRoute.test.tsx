@@ -7,6 +7,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 function authState(overrides: Partial<AuthState>): AuthState {
   return {
     isInitialized: true,
+    isUnavailable: false,
     isAuthenticated: true,
     roles: [],
     userName: undefined,
@@ -44,6 +45,15 @@ describe('ProtectedRoute', () => {
 
     expect(auth.login).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument();
+  });
+
+  it('explains that authentication is unavailable instead of redirecting to an error page', () => {
+    const auth = authState({ isUnavailable: true, isAuthenticated: false });
+
+    renderRoute(auth, ['HR']);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Service d’authentification indisponible');
+    expect(auth.login).not.toHaveBeenCalled();
   });
 
   it('shows the page to a user holding an allowed role', () => {

@@ -17,13 +17,18 @@ startup if a variable is missing. The defaults match the local stack of `infra/`
 
 ## Authentication
 
-- `KeycloakProvider` checks for an existing single sign-on session (Authorization Code + PKCE) and
-  refreshes the access token before it expires. Read the session with `useAuth()`.
+- `KeycloakProvider` checks for an existing single sign-on session (Authorization Code + PKCE).
+  Read the session with `useAuth()`. The access token is refreshed only before an API call, never in
+  the background: a refresh counts as activity for Keycloak, so an idle tab is still signed out after
+  the realm's idle timeout (30 min). If Keycloak cannot be reached, protected pages say so instead of
+  redirecting to a browser error page.
 - Wrap each page in `<ProtectedRoute allowedRoles={[...]}>` with the roles of the navigation tree
   (Part 1 §6). Anonymous users go to the Keycloak login page; users without an allowed role see
   "Accès refusé". The gateway and the services check rights again: this is only the interface.
 - API calls go through `useApiClient()` inside TanStack Query hooks: it targets the gateway and adds
-  the `Authorization: Bearer` header.
+  the `Authorization: Bearer` header. A failed call throws an `ApiError` whose `body` holds the
+  service's ProblemDetail (`detail` and extra fields) for the error message. A 401 from the gateway
+  sends the user back to the login page.
 
 ## Commands
 

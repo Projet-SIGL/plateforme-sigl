@@ -21,6 +21,9 @@ function latestAuth(): AuthState {
 function AuthProbe() {
   const auth = useAuth();
   onAuthRender(auth);
+  if (auth.isUnavailable) {
+    return <p>unavailable</p>;
+  }
   return <p>{auth.isInitialized ? `ready:${auth.isAuthenticated}` : 'loading'}</p>;
 }
 
@@ -60,36 +63,38 @@ describe('KeycloakProvider', () => {
     expect(latestAuth().userName).toBe('Demo Apprentice');
   });
 
-  it('ends up unauthenticated when Keycloak cannot be reached', async () => {
+  it('reports Keycloak as unavailable when it cannot be reached', async () => {
     const { fake, client } = createFakeKeycloak();
     fake.init.mockRejectedValueOnce(new Error('network error'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     renderProvider(client);
 
-    expect(await screen.findByText('ready:false')).toBeInTheDocument();
+    expect(await screen.findByText('unavailable')).toBeInTheDocument();
   });
 
-  it('refreshes the access token when it expires', async () => {
+  it('does not refresh the token in the background, so the idle timeout still applies', async () => {
     const { fake, client } = createFakeKeycloak({ authenticated: true, roles: ['HR'] });
+
     renderProvider(client);
     await screen.findByText('ready:true');
 
-    act(() => fake.onTokenExpired?.());
-
-    expect(fake.updateToken).toHaveBeenCalledWith(MIN_TOKEN_VALIDITY_SECONDS);
+    expect(fake.onTokenExpired).toBeUndefined();
+    expect(fake.updateToken).not.toHaveBeenCalled();
   });
 
-  it('drops the session when the token can no longer be refreshed', async () => {
+  it('drops the session when the token can no longer be refreshed before an API call', async () => {
     const { fake, client } = createFakeKeycloak({ authenticated: true, roles: ['HR'] });
     renderProvider(client);
     await screen.findByText('ready:true');
     fake.updateToken.mockRejectedValueOnce(new Error('session expired'));
 
-    act(() => fake.onTokenExpired?.());
+    await act(async () => {
+      await expect(latestAuth().getAccessToken()).rejects.toThrow('session expired');
+    });
 
-    expect(await screen.findByText('ready:false')).toBeInTheDocument();
     expect(fake.clearToken).toHaveBeenCalled();
+    expect(await screen.findByText('ready:false')).toBeInTheDocument();
   });
 
   it('returns a refreshed access token for API calls', async () => {
@@ -102,7 +107,8 @@ describe('KeycloakProvider', () => {
   });
 
   it('refuses to give a token to an anonymous user', async () => {
-    const { client } = createFakeKeycloak();
+    const { fake, client } = createFakeKeycloak();
+    fake.updateToken.mockRejectedValueOnce(new Error('not authenticated'));
     renderProvider(client);
     await screen.findByText('ready:false');
 
@@ -137,5 +143,19 @@ describe('KeycloakProvider login', () => {
     await latestAuth().login();
 
     await waitFor(() => expect(fake.login).toHaveBeenCalledTimes(1));
+  });
+
+  it('reports Keycloak as unavailable when the login redirect fails', async () => {
+    const { fake, client } = createFakeKeycloak();
+    renderProvider(client);
+    await screen.findByText('ready:false');
+    fake.login.mockRejectedValueOnce(new Error('network error'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await act(async () => {
+      await latestAuth().login();
+    });
+
+    expect(await screen.findByText('unavailable')).toBeInTheDocument();
   });
 });

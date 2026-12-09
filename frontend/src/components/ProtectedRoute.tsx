@@ -1,4 +1,4 @@
-import { Box, CircularProgress } from '@mui/material';
+import { Alert, Box, CircularProgress, Container } from '@mui/material';
 import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import type { Role } from '../types/role';
@@ -19,14 +19,25 @@ interface ProtectedRouteProps {
  * allowed role. This only shapes the interface: the gateway and each service check rights again.
  */
 export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) {
-  const { isInitialized, isAuthenticated, roles, login } = useAuth();
-  const mustLogIn = isInitialized && !isAuthenticated;
+  const { isInitialized, isUnavailable, isAuthenticated, roles, login } = useAuth();
+  const mustLogIn = isInitialized && !isUnavailable && !isAuthenticated;
 
   useEffect(() => {
     if (mustLogIn) {
+      // A failed redirect is reported through isUnavailable by the provider.
       void login();
     }
   }, [mustLogIn, login]);
+
+  if (isUnavailable) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 4 }}>
+        <Alert severity="error">
+          Service d’authentification indisponible. Réessayez dans quelques instants.
+        </Alert>
+      </Container>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
