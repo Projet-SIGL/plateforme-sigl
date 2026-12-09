@@ -107,6 +107,10 @@ A border that shows where a control is must reach 3:1 against `background.defaul
 
 Never use `divider` for the border of a control: it is decorative and stays below 3:1.
 
+Not covered yet: `ToggleButton`, `ButtonGroup` and the outlined `Chip` draw their border from
+`divider`, and the unchecked `Switch` track is also light. Do not rely on these as the only
+visible boundary of a control until a token and a check cover them.
+
 ## Shape and typography
 
 - **Corner radius**: 8 px (`shape.borderRadius`).

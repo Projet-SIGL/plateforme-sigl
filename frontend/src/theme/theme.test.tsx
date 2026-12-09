@@ -12,6 +12,8 @@ function hexToRgb(hex: string): string {
   return `rgb(${red}, ${green}, ${blue})`;
 }
 
+// Only the light scheme is rendered here. The dark values go through the same token, and
+// `npm run check:contrast` checks the ratios of both schemes.
 describe('theme control borders (WCAG 1.4.11)', () => {
   it('draws the outlined input border with the controlBorder token', () => {
     const { container } = renderWithTheme(<TextField label="Nom" />);
