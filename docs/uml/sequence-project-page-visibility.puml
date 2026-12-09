@@ -5,7 +5,8 @@
 ' dictionnaire de données (Project.visibilityLevel, Team.memberIds, Project.authorizedUserIds),
 ' découpage de Gaëtan (agrégation côté client React ; Ressources sous /api/ressources/**,
 ' option B), user stories P04, C09, A06, arbre de navigation (route /projets/:id),
-' Partie 2 §4 (routes /internal/**) et §6 (matrice des droits), RT-12, RT-26.
+' Partie 2 §4 (routes /internal/**), §6 (matrice des droits) et §7, RT-12, RT-26,
+' passerelle #119 (RealmRolesConverter : R7 appliquée à l'entrée).
 ' Routage : option B retenue, chaque service n'utilise que son propre préfixe (/api/ressources/** pour Ressources).
 
 scale 2
@@ -35,16 +36,15 @@ autonumber "<b>[0]"
 
 U -> UI : Ouvrir la page d'un projet
 UI -> GW : GET /api/projets/{id} + JWT
-GW -> GW : Vérifier le JWT (signature, expiration,\németteur, audience sigl-api)
-GW -> PRJ : Routage (jeton transmis : identité et rôles)
-activate PRJ
+GW -> GW : Vérifier le JWT (signature, expiration,\németteur, audience sigl-api)\net lire les rôles (realm_access.roles)
 
-alt Rôle SCHOOL (R7 : l'école n'accède jamais aux projets)
-  PRJ --> GW : 403 Forbidden
-  GW --> UI : 403
+alt Seul rôle SCHOOL (R7 : l'école n'accède jamais aux projets)
+  GW --> UI : 403 Forbidden (sans appeler Projets)
   UI --> U : « Accès non autorisé »
-else Autre rôle
-  PRJ -> PRJ : Lire le projet : niveau de visibilité,\néquipes, chef de projet, autorisations nominatives
+else Autre rôle (seul ou avec SCHOOL)
+  GW -> PRJ : Routage (jeton transmis : identité et rôles)
+  activate PRJ
+  PRJ -> PRJ : Contrôler à nouveau R7 (défense en profondeur,\nPartie 2 §7), puis lire le projet : niveau de\nvisibilité, équipes, chef de projet,\nautorisations nominatives
 
   note right of PRJ
     R8 - accès autorisé si :
@@ -63,44 +63,50 @@ else Autre rôle
     UI --> U : « Vous n'avez pas accès à ce projet »
   else Accès autorisé
     PRJ --> GW : 200 OK : projet, équipes, tâches, jalons,\nniveau de visibilité
-    deactivate PRJ
     GW --> UI : 200 OK
-
-    == 2. Données techniques (service Ressources) ==
-
-    par Appels parallèles (TanStack Query)
-      UI -> GW : GET /api/ressources/projets/{id}/architecture + JWT
-      GW -> RES : Routage vers Ressources
-      activate RES
-      RES -> PRJ : GET /internal/projets/{id}/acces?utilisateur=\n(compte de service ; pas de cache, pour qu'un retrait\nd'accès (A06) s'applique tout de suite : RT-12, RT-26)
-      PRJ --> RES : autorisé
-      RES -> RES : Lire l'architecture en cours\net les ressources
-      RES --> GW : 200 OK : schéma, composants, ressources
-      deactivate RES
-      GW --> UI : 200 OK
-    else
-      UI -> GW : GET /api/ressources/projets/{id}/depots + JWT
-      GW -> RES : Routage vers Ressources
-      activate RES
-      RES -> PRJ : GET /internal/projets/{id}/acces?utilisateur=\n(compte de service)
-      PRJ --> RES : autorisé
-      RES -> GH : Derniers commits et pull requests\n(API REST GitHub, délai + disjoncteur)
-      alt GitHub disponible
-        GH --> RES : commits, pull requests
-      else GitHub indisponible ou quota dépassé
-        RES -> RES : Renvoyer les dépôts sans activité récente\n(avertissement)
-      end
-      RES --> GW : 200 OK : dépôts et activité
-      deactivate RES
-      GW --> UI : 200 OK
-    end
-
-    UI -> UI : Assembler la page : EnTeteProjet (badge de visibilité),\nListeEquipes, KanbanTaches, FriseJalons,\nSchemaArchitecture, TableauRessources
-    UI --> U : Afficher la page du projet
   end
+  deactivate PRJ
 end
 
+== 2. Données techniques (service Ressources) ==
+
+note over UI
+  Seulement si l'étape 1
+  a répondu 200 OK.
+end note
+
+par Appels parallèles (TanStack Query)
+  UI -> GW : GET /api/ressources/projets/{id}/architecture + JWT
+  GW -> RES : Routage vers Ressources (R7 vérifiée\nà la passerelle comme ci-dessus)
+  activate RES
+  RES -> PRJ : GET /internal/projets/{id}/acces?utilisateur=\n(compte de service ; pas de cache, pour qu'un retrait\nd'accès (A06) s'applique tout de suite : RT-12, RT-26)
+  PRJ --> RES : autorisé
+  RES -> RES : Lire l'architecture en cours\net les ressources
+  RES --> GW : 200 OK : schéma, composants, ressources
+  deactivate RES
+  GW --> UI : 200 OK
+else Dépôts GitHub
+  UI -> GW : GET /api/ressources/projets/{id}/depots + JWT
+  GW -> RES : Routage vers Ressources
+  activate RES
+  RES -> PRJ : GET /internal/projets/{id}/acces?utilisateur=\n(compte de service)
+  PRJ --> RES : autorisé
+  RES -> GH : Derniers commits et pull requests\n(API REST GitHub, délai + disjoncteur)
+  alt GitHub disponible
+    GH --> RES : commits, pull requests
+  else GitHub indisponible ou quota dépassé
+    RES -> RES : Renvoyer les dépôts sans activité récente\n(avertissement)
+  end
+  RES --> GW : 200 OK : dépôts et activité
+  deactivate RES
+  GW --> UI : 200 OK
+end
+
+UI -> UI : Assembler la page : EnTeteProjet (badge de visibilité),\nListeEquipes, KanbanTaches, FriseJalons,\nSchemaArchitecture, TableauRessources
+UI --> U : Afficher la page du projet
+
 note over U, GH
+  La passerelle applique seulement R7 (SCHOOL seul refusé sur /api/projets, /api/ressources, /api/reunions, /api/documents, #119).
   Chaque service protège ses propres données : Ressources ne fait pas confiance au client et redemande à Projets,
   seul propriétaire de la visibilité, si l'utilisateur a accès. La recherche de projets (/projets) applique le même filtre R8.
 end note

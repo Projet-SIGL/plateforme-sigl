@@ -5,6 +5,8 @@
 ' Projets ; vue semaine ou mois), arbre de navigation (routes /login et /emploi-du-temps),
 ' sujet (passerelle : vérification des JWT ; authentification déléguée à Keycloak via OpenID Connect).
 ' Les endpoints des services Réunions et Projets sont des propositions, à valider avec Adam (Partie 2 §4).
+' Passerelle #119 : R7 appliquée à l'entrée (SCHOOL seul refusé sur /api/projets, /api/reunions...).
+' Client #122 : jeton rafraîchi avant chaque appel (updateToken(30)) et à son expiration ; pas de rejeu d'un 401.
 
 title Connexion (Keycloak) et consultation de « Mon emploi du temps »
 
@@ -19,7 +21,7 @@ skinparam ArrowColor #444444
 skinparam LifeLineBorderColor #888888
 skinparam NoteBackgroundColor #FFFBE6
 
-actor "Apprenti" as AP
+actor "Apprenti\n(ou contact école)" as AP
 participant "Client React\n(KeycloakProvider,\nCalendrierAlternance)" as UI
 participant "Keycloak\n(OpenID Connect)" as KC
 participant "API Gateway\n(Spring Cloud Gateway)" as GW
@@ -49,10 +51,11 @@ else Identifiants corrects
   GW --> UI : 200 OK
   note right of UI
     Le jeton ne porte que l'identifiant Keycloak (sub).
-    Proposition à confirmer avec Adam : pour le rôle
-    APPRENTICE, GET /api/apprentis renvoie le seul dossier
-    lié à ce sub, d'où le client tire l'apprenticeId
-    utilisé dans les URL ci-dessous.
+    Aujourd'hui, #112 refuse le rôle APPRENTICE sur
+    GET /api/apprentis (403). À demander à Adam : ouvrir
+    cette route à APPRENTICE, limitée à son propre dossier
+    (liste d'un seul élément), ou fournir une route dédiée.
+    Le client en tire l'apprenticeId utilisé ci-dessous.
   end note
 end
 
@@ -60,35 +63,61 @@ end
 
 AP -> UI : Choisir la vue (semaine / mois) et la période
 
-par Appels parallèles (TanStack Query)
+note over UI, GW
+  Avant chaque appel, le client rafraîchit le jeton s'il expire
+  dans moins de 30 s (updateToken(30), voir cas particuliers).
+end note
+
+alt Apprenti (ou tout rôle autre que SCHOOL seul)
+  par Appels parallèles (TanStack Query)
+    UI -> GW : GET /api/apprentis/{id}/calendrier?debut=&fin=\nAuthorization: Bearer <JWT>
+    GW -> GW : Vérifier le JWT (signature avec les clés publiques\nde Keycloak, expiration, émetteur, audience sigl-api)
+    GW -> APP : GET /api/apprentis/{id}/calendrier?debut=&fin=
+    APP -> APP : Vérifier que l'utilisateur a le droit de voir\nce calendrier (lui-même, chef de projet lié,\nmaître attitré, RH, école liée)
+    APP --> GW : 200 OK : cours, examens, périodes en entreprise,\nindisponibilités
+    GW --> UI : 200 OK
+  else Réunions
+    UI -> GW : GET /api/reunions?participant={id}&debut=&fin=\nAuthorization: Bearer <JWT>
+    GW -> REU : GET /api/reunions?participant={id}&debut=&fin=
+    REU --> GW : 200 OK : réunions de l'apprenti
+    GW --> UI : 200 OK
+  else Jalons
+    UI -> GW : GET /api/projets/jalons?apprenti={id}&debut=&fin=\nAuthorization: Bearer <JWT>
+    GW -> PRJ : GET /api/projets/jalons?apprenti={id}&debut=&fin=
+    PRJ --> GW : 200 OK : jalons des projets où l'apprenti est affecté
+    GW --> UI : 200 OK
+  end
+else Contact école (rôle SCHOOL seul, R7)
+  note right of UI
+    Le client n'appelle que le calendrier d'alternance :
+    la passerelle répond 403 sur /api/reunions et
+    /api/projets pour ce rôle (#119).
+  end note
   UI -> GW : GET /api/apprentis/{id}/calendrier?debut=&fin=\nAuthorization: Bearer <JWT>
-  GW -> GW : Vérifier le JWT (signature avec les clés publiques\nde Keycloak, expiration, émetteur, audience sigl-api)
   GW -> APP : GET /api/apprentis/{id}/calendrier?debut=&fin=
-  APP -> APP : Vérifier que l'utilisateur a le droit de voir\nce calendrier (lui-même, chef de projet lié,\nmaître attitré, RH, école liée)
-  APP --> GW : 200 OK : cours, examens, périodes en entreprise,\nindisponibilités
-  GW --> UI : 200 OK
-else
-  UI -> GW : GET /api/reunions?participant={id}&debut=&fin=\nAuthorization: Bearer <JWT>
-  GW -> REU : GET /api/reunions?participant={id}&debut=&fin=
-  REU --> GW : 200 OK : réunions de l'apprenti
-  GW --> UI : 200 OK
-else
-  UI -> GW : GET /api/projets/jalons?apprenti={id}&debut=&fin=\nAuthorization: Bearer <JWT>
-  GW -> PRJ : GET /api/projets/jalons?apprenti={id}&debut=&fin=
-  PRJ --> GW : 200 OK : jalons des projets où l'apprenti est affecté
+  APP -> APP : Vérifier que l'école est celle de l'apprenti
+  APP --> GW : 200 OK : cours, examens, périodes en entreprise
   GW --> UI : 200 OK
 end
 
 UI -> UI : Fusionner les événements dans le calendrier\n(FullCalendar, filtres par type)
-UI --> AP : Afficher l'emploi du temps :\ncours, examens, entreprise, réunions, jalons
+UI --> AP : Afficher l'emploi du temps :\ncours, examens, entreprise, réunions, jalons\n(contact école : calendrier d'alternance seul)
 
 == 3. Cas particuliers ==
 
-alt Jeton d'accès expiré
+alt Jeton d'accès expiré ou valable moins de 30 s
+  UI -> KC : Rafraîchir le jeton avant l'appel\n(updateToken(30), jeton de rafraîchissement)
+  alt Session Keycloak toujours ouverte
+    KC --> UI : Nouveau jeton d'accès
+    UI -> GW : Envoyer la requête avec le nouveau jeton
+  else Session terminée (inactivité, déconnexion ailleurs)
+    KC --> UI : Refus du rafraîchissement
+    UI -> UI : Effacer les jetons
+    UI -> KC : Rediriger vers la page de connexion Keycloak
+  end
+else Requête refusée en 401 malgré tout
   GW --> UI : 401 Unauthorized
-  UI -> KC : Rafraîchir le jeton (jeton de rafraîchissement)
-  KC --> UI : Nouveau jeton d'accès
-  UI -> GW : Rejouer la requête avec le nouveau jeton
+  UI --> AP : Message d'erreur (pas de rejeu automatique,\npas de nouvel essai sur une erreur 4xx)
 else Accès à l'emploi du temps d'un autre apprenti sans droit
   APP --> GW : 403 Forbidden
   GW --> UI : 403

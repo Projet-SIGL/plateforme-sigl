@@ -125,6 +125,11 @@ GW -> PRJ : Jeton vérifié, routage
 activate PRJ
 PRJ -> APP : GET /internal/apprentis/{id}/references\n(compte de service)
 APP --> PRJ : 200 OK : maître attitré (masterId)
+note right of APP
+  Partie 2 §4 à compléter :
+  Projets appelle aussi cette route
+  (seul Appréciations y figure).
+end note
 
 alt N'est pas le maître attitré de l'apprenti (R6)
   PRJ --> GW : 403 Forbidden

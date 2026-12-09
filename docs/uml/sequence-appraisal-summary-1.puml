@@ -36,12 +36,16 @@ CP -> UI : Remplir la grille de compétences\n(/apprentis/:id/evaluations)
 UI -> GW : POST /api/appreciations (proposition)\n{apprentiId, projetId, periode, criteres}\n+ JWT
 GW -> APR : Jeton vérifié, routage
 activate APR
-APR -> APR : Vérifier R3 : une affectation « Validée » ou « Terminée »\nsur un projet du chef de projet chevauche la période\n(reçue via AffectationDécidée ; ApprentiAffecté ne suffit pas)
+APR -> APR : Vérifier R3 : une affectation « Validée » sur un projet\ndu chef de projet, dont les dates (reçues dans l'événement)\nchevauchent la période (reçue via AffectationDécidée ;\nApprentiAffecté ne suffit pas)
 
 note right of APR
   Hypothèse H-D03 (en attente de validation) :
   une affectation seulement « Proposée »
   ne prouve pas l'encadrement (RT-28).
+  Une fin anticipée (PATCH /fin) ne publie
+  aucun événement aujourd'hui : Appréciations
+  s'en tient aux dates de AffectationDécidée.
+  Ajouter un événement de fin relève de D05.
 end note
 
 alt R3 non respectée
