@@ -33,8 +33,8 @@ actor "Direction" as DIR
 rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
   usecase "Se connecter à la plate-forme" as UC_CON
   usecase "Consulter le tableau de bord\ndu portefeuille de projets" as UC_TDB
-  usecase "Consulter les jalons\nen retard et les alertes" as UC_RETARD
-  usecase "Consulter la charge des\néquipes et des apprentis" as UC_CHARGE
+  usecase "Suivre les jalons en retard" as UC_RETARD
+  usecase "Consulter la charge\ndes équipes" as UC_CHARGE
   usecase "Exporter les indicateurs\n(CSV, PDF)" as UC_EXPORT
 }
 

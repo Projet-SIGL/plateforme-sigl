@@ -32,9 +32,10 @@ actor "École\n(tuteur pédagogique,\ncontact école)" as ECO
 
 rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
   usecase "Se connecter à la plate-forme" as UC_CON
-  usecase "Consulter la liste et le calendrier\nd'alternance des apprentis suivis" as UC_CAL
+  usecase "Consulter la liste\ndes apprentis suivis" as UC_LISTE
+  usecase "Consulter le calendrier\nd'alternance des apprentis suivis" as UC_CAL
   usecase "Consulter la fiche de synthèse\ndes appréciations" as UC_SYNTH
-  usecase "Mettre à jour les coordonnées\ndes contacts de l'école" as UC_CONTACT
+  usecase "Gérer les contacts de l'école" as UC_CONTACT
   usecase "Être notifié qu'une fiche\nde synthèse est disponible" as UC_NOTIF
 }
 
@@ -42,6 +43,7 @@ actor "Keycloak\n(serveur d'identité)" as KC <<système>>
 actor "Service\nNotifications" as NOTIF <<système>>
 
 ECO --> UC_CON
+ECO --> UC_LISTE
 ECO --> UC_CAL
 ECO --> UC_SYNTH
 ECO --> UC_CONTACT

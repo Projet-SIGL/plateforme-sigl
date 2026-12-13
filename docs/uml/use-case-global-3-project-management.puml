@@ -29,14 +29,13 @@ title Vue globale (3/3) — Pilotage des projets
 left to right direction
 
 actor "Direction" as DIR
-actor "Maître\nd'apprentissage" as MA
 actor "Apprenti" as AP
 actor "Collaborateur" as COL
 
 rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
   package "Service Ressources & architecture" {
-    usecase "Lier un ou plusieurs\ndépôts GitHub" as R_GH
-    usecase "Décrire l'architecture\net les ressources" as R_ARCHI
+    usecase "Gérer l'architecture\ndu projet" as R_ARCHI
+    usecase "Gérer les ressources\ndu projet" as R_RES
   }
   package "Service Projets" {
     usecase "Gérer un projet\n(équipes, tâches, jalons,\nvisibilité)" as P_GERER
@@ -44,29 +43,25 @@ rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
     usecase "Vérifier le calendrier\nd'alternance" as P_VERIF
     usecase "Signaler les conflits\nde calendrier" as P_CONF
     usecase "Consulter le tableau de\nbord du portefeuille" as P_TDB
-    usecase "Valider ou refuser\nune affectation" as P_VALID
-    usecase "Consulter la page\nd'un projet" as P_PAGE
+    usecase "Gérer ses tâches" as P_TACHES
   }
   package "Service Réunions & documents" {
     usecase "Planifier une réunion" as M_REU
     usecase "Proposer des\ncréneaux communs" as M_CREN
-    usecase "Rattacher des documents\n(ordre du jour, compte rendu)" as M_RATT
-    usecase "Déposer un document" as M_DOC
+    usecase "Déposer un document\nde projet" as M_DOC
   }
 }
 
-actor "GitHub" as GH <<système>>
 actor "Chef de projet" as CP
 
 DIR -- P_TDB
-MA -- P_VALID
-AP -- P_PAGE
-COL -- P_PAGE
+AP -- P_TACHES
+COL -- P_TACHES
+AP -- M_DOC
 COL -- M_DOC
 
-R_GH --- GH
-R_GH --- CP
 R_ARCHI --- CP
+R_RES --- CP
 P_GERER --- CP
 P_AFF --- CP
 M_REU --- CP
@@ -74,5 +69,5 @@ M_REU --- CP
 P_AFF .right.> P_VERIF : <<include>>
 P_CONF .right.> P_AFF : <<extend>>\n[conflit]
 M_REU .right.> M_CREN : <<include>>
-M_RATT .right.> M_REU : <<extend>>
+M_DOC .right.> M_REU : <<extend>>
 @enduml

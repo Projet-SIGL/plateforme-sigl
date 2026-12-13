@@ -33,18 +33,18 @@ actor "Apprenti" as AP
 
 rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
   package "Service Appréciations" {
-    usecase "Saisir une appréciation" as AP_SAISIR
+    usecase "Évaluer un apprenti" as AP_EVAL
     usecase "Remplir la grille\nde compétences" as AP_GRILLE
-    usecase "Valider la fiche\nde synthèse" as AP_VALID
     usecase "Transmettre la fiche de\nsynthèse à l'école" as AP_TRANS
     usecase "Générer la fiche\nde synthèse" as AP_GEN
     usecase "Consulter la fiche\nde synthèse" as AP_CONS
   }
   package "Service Apprentis & alternance" {
+    usecase "Gérer les apprentis" as A_APP
+    usecase "Gérer les calendriers\nd'alternance" as A_CAL
+    usecase "Consulter son\nemploi du temps" as A_EDT
     usecase "Consulter le calendrier\nd'alternance des apprentis suivis" as A_SUIVI
-    usecase "Enregistrer un apprenti,\nson école et son maître" as A_ENR
-    usecase "Importer ou saisir le\ncalendrier d'alternance" as A_CAL
-    usecase "Consulter\n« Mon emploi du temps »" as A_EDT
+    usecase "Gérer l'apprenti\n(affectations, suivi,\nfiche de synthèse)" as A_GERER
   }
 }
 
@@ -53,16 +53,18 @@ actor "Maître\nd'apprentissage" as MA
 actor "École\n(tuteur, contacts)" as ECO
 
 RH -- AP_TRANS
-RH -- A_ENR
+RH -- A_APP
 RH -- A_CAL
 AP -- A_EDT
+AP -- AP_CONS
 
-AP_SAISIR --- CP
-AP_SAISIR --- MA
-AP_VALID --- MA
+AP_EVAL --- CP
+AP_EVAL --- MA
+A_GERER --- MA
 AP_CONS --- ECO
 A_SUIVI --- ECO
+A_SUIVI --- MA
 
-AP_SAISIR .right.> AP_GRILLE : <<include>>
+AP_EVAL .right.> AP_GRILLE : <<include>>
 AP_TRANS .right.> AP_GEN : <<include>>
 @enduml

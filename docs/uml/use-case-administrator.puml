@@ -31,33 +31,28 @@ left to right direction
 actor "Administrateur" as ADM
 
 rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
-  usecase "Gérer les comptes utilisateurs\net leurs rôles" as UC_COMPTES
-  usecase "Créer un utilisateur\net lui associer des rôles" as UC_CREER
-  usecase "Désactiver un compte" as UC_DESACT
-  usecase "Réinitialiser le mot de passe\nd'un utilisateur" as UC_MDP
+  usecase "Se connecter à la plate-forme" as UC_CON
+  usecase "Gérer les comptes utilisateurs\n(rôles, désactivation,\nmot de passe)" as UC_COMPTES
   usecase "Importer des comptes\nen masse (CSV)" as UC_CSV
   usecase "Gérer la grille de\ncompétences commune" as UC_GRILLE
-  usecase "Paramétrer les notifications" as UC_NOTIF
-  usecase "Gérer les droits d'accès\naux projets confidentiels" as UC_CONF
-  usecase "Superviser l'état\ndes microservices" as UC_SUPERV
-  usecase "Se connecter à la plate-forme" as UC_CON
+  usecase "Gérer les notifications\nautomatiques" as UC_NOTIF
+  usecase "Gérer l'accès aux\nprojets confidentiels" as UC_CONF
+  usecase "Superviser les microservices" as UC_SUPERV
 }
 
 actor "Keycloak\n(serveur d'identité)" as KC <<système>>
 
+ADM --> UC_CON
 ADM --> UC_COMPTES
 ADM --> UC_GRILLE
 ADM --> UC_NOTIF
 ADM --> UC_CONF
 ADM --> UC_SUPERV
-ADM --> UC_CON
 
-UC_COMPTES <|-down- UC_CREER
-UC_COMPTES <|-down- UC_DESACT
-UC_COMPTES <|-down- UC_MDP
-UC_CSV .right.> UC_CREER : <<extend>>
+UC_CSV .> UC_COMPTES : <<extend>>
 
 UC_CON ---> KC
+UC_COMPTES ---> KC
 
-note "Les opérations sur les comptes (création, désactivation,\nréinitialisation du mot de passe) sont déléguées à Keycloak." as N1
+note "Les comptes (création, désactivation, mot de passe)\nsont gérés dans Keycloak ; un compte n'est jamais supprimé." as N1
 @enduml

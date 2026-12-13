@@ -34,8 +34,8 @@ rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
     usecase "Recevoir des\nnotifications" as N_RECV
   }
   package "Gestion des accès (Keycloak + passerelle)" {
-    usecase "Se connecter /\nse déconnecter" as G_CON
-    usecase "Gérer les comptes\net les rôles" as G_COMPTES
+    usecase "Se connecter" as G_CON
+    usecase "Gérer les comptes\nutilisateurs" as G_COMPTES
   }
 }
 

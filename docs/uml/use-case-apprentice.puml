@@ -36,17 +36,15 @@ actor "Service\nNotifications" as NOTIF <<système>>
 
 rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
   usecase "Se connecter\n(authentification Keycloak)" as UC_CON
-  usecase "Compléter son profil\n(compétences, technologies)" as UC_PROFIL
-  usecase "Consulter « Mon emploi du temps »\n(cours, examens, entreprise,\nréunions, jalons)" as UC_EDT
+  usecase "Gérer son profil\n(compétences, technologies)" as UC_PROFIL
+  usecase "Consulter son emploi du temps\n(cours, examens, entreprise,\nréunions, jalons)" as UC_EDT
   usecase "Exporter son emploi du temps\n(iCal)" as UC_ICAL
-  usecase "Signaler une indisponibilité\nponctuelle" as UC_INDISPO
-  usecase "Consulter la liste des projets\nsur lesquels il est positionné\n(rôle, taux d'affectation)" as UC_PROJETS
-  usecase "Consulter la page d'un projet\n(équipes, architecture, ressources,\ntâches, jalons)" as UC_PAGE
-  usecase "Mettre à jour l'état\nde ses tâches" as UC_TACHE
+  usecase "Gérer ses indisponibilités" as UC_INDISPO
+  usecase "Gérer ses tâches" as UC_TACHE
   usecase "Déposer un document\nde projet" as UC_DOC
   usecase "Consulter ses réunions" as UC_REU
   usecase "Rédiger le compte rendu\nd'une réunion" as UC_CR
-  usecase "Consulter ses appréciations\net sa fiche de synthèse" as UC_APPR
+  usecase "Consulter ses appréciations\n(fiche de synthèse comprise)" as UC_APPR
   usecase "Recevoir des notifications\n(affectation, réunion, jalon)" as UC_NOTIF
 }
 
@@ -54,8 +52,6 @@ AP --> UC_CON
 AP --> UC_PROFIL
 AP --> UC_EDT
 AP --> UC_INDISPO
-AP --> UC_PROJETS
-AP --> UC_PAGE
 AP --> UC_TACHE
 AP --> UC_DOC
 AP --> UC_REU
@@ -70,7 +66,6 @@ UC_NOTIF --> NOTIF
 UC_TACHE --> CP
 UC_APPR --> CP
 UC_APPR --> MA
-UC_DOC --> MA
 
 note "Tous les cas d'utilisation (sauf « Se connecter »)\nont pour précondition un utilisateur authentifié." as N1
 @enduml
