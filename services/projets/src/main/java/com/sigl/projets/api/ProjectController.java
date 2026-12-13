@@ -3,6 +3,7 @@ package com.sigl.projets.api;
 import com.sigl.projets.application.ProjectService;
 import com.sigl.projets.application.ProjectService.NewProject;
 import com.sigl.projets.application.ProjectService.ProjectDetails;
+import com.sigl.projets.application.ProjectService.ProjectFilter;
 import com.sigl.projets.application.ProjectService.TeamView;
 import com.sigl.projets.application.ProjectService.Viewer;
 import com.sigl.projets.domain.Milestone;
@@ -114,9 +115,11 @@ class ProjectController {
   List<ProjectResponse> search(
       Authentication auth,
       @AuthenticationPrincipal Jwt jwt,
-      @RequestParam(name = "q", required = false) String text,
-      @RequestParam(required = false) ProjectStatus status) {
-    return service.search(viewer(auth, jwt), text, status).stream()
+      @RequestParam(name = "recherche", required = false) String text,
+      @RequestParam(name = "etat", required = false) ProjectStatus status,
+      @RequestParam(name = "visibilite", required = false) VisibilityLevel visibilityLevel) {
+    return service.search(viewer(auth, jwt), new ProjectFilter(text, status, visibilityLevel))
+        .stream()
         .map(ProjectResponse::of)
         .toList();
   }
@@ -129,8 +132,13 @@ class ProjectController {
   }
 
   private static Viewer viewer(Authentication auth, Jwt jwt) {
-    boolean management =
-        auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_MANAGEMENT"));
-    return new Viewer(UUID.fromString(jwt.getSubject()), management);
+    return new Viewer(
+        UUID.fromString(jwt.getSubject()),
+        hasRole(auth, "MANAGEMENT"),
+        hasRole(auth, "MASTER"));
+  }
+
+  private static boolean hasRole(Authentication auth, String role) {
+    return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_" + role));
   }
 }

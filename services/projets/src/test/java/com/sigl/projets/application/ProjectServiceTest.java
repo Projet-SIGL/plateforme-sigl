@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sigl.projets.application.ProjectService.NewProject;
 import com.sigl.projets.application.ProjectService.ProjectDetails;
+import com.sigl.projets.application.ProjectService.ProjectFilter;
 import com.sigl.projets.application.ProjectService.Viewer;
 import com.sigl.projets.domain.DuplicateNameException;
 import com.sigl.projets.domain.ForbiddenActionException;
@@ -40,6 +42,7 @@ class ProjectServiceTest {
   @Mock ProjectRepository projects;
   @Mock TeamRepository teams;
   @Mock MilestoneRepository milestones;
+  @Mock ApprenticeDirectory apprentices;
 
   private ProjectService service;
   private final UUID manager = UUID.randomUUID();
@@ -50,7 +53,7 @@ class ProjectServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new ProjectService(projects, teams, milestones);
+    service = new ProjectService(projects, teams, milestones, apprentices);
   }
 
   @Test
@@ -96,7 +99,7 @@ class ProjectServiceTest {
     return any(Specification.class);
   }
 
-  private final Viewer collaborator = new Viewer(UUID.randomUUID(), false);
+  private final Viewer collaborator = new Viewer(UUID.randomUUID(), false, false);
 
   private Project existingProject() {
     return Project.create(
@@ -109,7 +112,8 @@ class ProjectServiceTest {
     Project project = existingProject();
     when(projects.findAll(anySpec(), any(Sort.class))).thenReturn(List.of(project));
 
-    assertThat(service.search(collaborator, "intranet", ProjectStatus.DRAFT))
+    ProjectFilter filter = new ProjectFilter("intranet", ProjectStatus.DRAFT, null);
+    assertThat(service.search(collaborator, filter))
         .containsExactly(project);
   }
 
@@ -142,5 +146,22 @@ class ProjectServiceTest {
         .singleElement()
         .satisfies(t -> assertThat(t.memberIds()).containsExactly(member));
     assertThat(details.milestones()).containsExactly(milestone);
+  }
+
+  @Test
+  void theApprenticesOfAMasterAreLookedUp() {
+    Viewer master = new Viewer(UUID.randomUUID(), false, true);
+    when(apprentices.apprenticesSupervisedBy(master.userId())).thenReturn(Set.of());
+
+    service.search(master, new ProjectFilter(null, null, null));
+
+    verify(apprentices).apprenticesSupervisedBy(master.userId());
+  }
+
+  @Test
+  void theApprenticeDirectoryIsNotCalledForOtherUsers() {
+    service.search(collaborator, new ProjectFilter(null, null, null));
+
+    verifyNoInteractions(apprentices);
   }
 }

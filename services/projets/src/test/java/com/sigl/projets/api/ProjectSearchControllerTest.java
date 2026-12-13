@@ -1,8 +1,5 @@
 package com.sigl.projets.api;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -13,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sigl.projets.application.ProjectService;
 import com.sigl.projets.application.ProjectService.ProjectDetails;
+import com.sigl.projets.application.ProjectService.ProjectFilter;
 import com.sigl.projets.application.ProjectService.TeamView;
 import com.sigl.projets.application.ProjectService.Viewer;
 import com.sigl.projets.domain.ForbiddenActionException;
@@ -68,10 +66,10 @@ class ProjectSearchControllerTest {
 
   @Test
   void aCollaboratorSearchesTheProjects() throws Exception {
-    when(service.search(new Viewer(user, false), "intranet", null))
+    when(service.search(new Viewer(user, false, false), new ProjectFilter("intranet", null, null)))
         .thenReturn(List.of(project("Intranet")));
 
-    mvc.perform(as(get("/api/projets").param("q", "intranet"), "COLLABORATOR"))
+    mvc.perform(as(get("/api/projets").param("recherche", "intranet"), "COLLABORATOR"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].name").value("Intranet"))
@@ -79,17 +77,21 @@ class ProjectSearchControllerTest {
   }
 
   @Test
-  void theStatusFilterIsPassedOn() throws Exception {
-    when(service.search(any(), isNull(), eq(ProjectStatus.IN_PROGRESS))).thenReturn(List.of());
-
-    mvc.perform(as(get("/api/projets").param("status", "IN_PROGRESS"), "COLLABORATOR"))
+  void theStateAndVisibilityFiltersArePassedOn() throws Exception {
+    mvc.perform(
+            as(
+                get("/api/projets").param("etat", "IN_PROGRESS").param("visibilite", "RESTRICTED"),
+                "COLLABORATOR"))
         .andExpect(status().isOk());
-    verify(service).search(new Viewer(user, false), null, ProjectStatus.IN_PROGRESS);
+    verify(service)
+        .search(
+            new Viewer(user, false, false),
+            new ProjectFilter(null, ProjectStatus.IN_PROGRESS, VisibilityLevel.RESTRICTED));
   }
 
   @Test
-  void anUnknownStatusAnswers400() throws Exception {
-    mvc.perform(as(get("/api/projets").param("status", "FINISHED"), "COLLABORATOR"))
+  void anUnknownStateAnswers400() throws Exception {
+    mvc.perform(as(get("/api/projets").param("etat", "FINISHED"), "COLLABORATOR"))
         .andExpect(status().isBadRequest());
     verifyNoInteractions(service);
   }
@@ -97,12 +99,25 @@ class ProjectSearchControllerTest {
   @Test
   void theManagementRoleIsPassedToTheVisibilityFilter() throws Exception {
     mvc.perform(as(get("/api/projets"), "MANAGEMENT")).andExpect(status().isOk());
-    verify(service).search(new Viewer(user, true), null, null);
+    verify(service).search(new Viewer(user, true, false), new ProjectFilter(null, null, null));
+  }
+
+  @Test
+  void anUnknownVisibilityLevelAnswers400() throws Exception {
+    mvc.perform(as(get("/api/projets").param("visibilite", "SECRET"), "COLLABORATOR"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void theMasterRoleIsPassedToTheVisibilityFilter() throws Exception {
+    mvc.perform(as(get("/api/projets"), "MASTER")).andExpect(status().isOk());
+    verify(service).search(new Viewer(user, false, true), new ProjectFilter(null, null, null));
   }
 
   @Test
   void aSchoolUserCannotSearchProjects() throws Exception {
-    mvc.perform(as(get("/api/projets").param("q", "intranet"), "SCHOOL"))
+    mvc.perform(as(get("/api/projets").param("recherche", "intranet"), "SCHOOL"))
         .andExpect(status().isForbidden());
     verifyNoInteractions(service);
   }
@@ -122,7 +137,7 @@ class ProjectSearchControllerTest {
   @Test
   void aHiddenProjectAnswers403WithoutRevealingIt() throws Exception {
     UUID hidden = UUID.randomUUID();
-    when(service.details(new Viewer(user, false), hidden))
+    when(service.details(new Viewer(user, false, false), hidden))
         .thenThrow(new ForbiddenActionException("You do not have access to this project"));
 
     mvc.perform(as(get("/api/projets/" + hidden), "COLLABORATOR"))
@@ -137,7 +152,7 @@ class ProjectSearchControllerTest {
     Project project = project("Intranet");
     UUID member = UUID.randomUUID();
     Milestone milestone = Milestone.plan(project, "Kick-off", LocalDate.of(2030, 4, 15));
-    when(service.details(new Viewer(user, false), project.getId()))
+    when(service.details(new Viewer(user, false, false), project.getId()))
         .thenReturn(
             new ProjectDetails(
                 project,

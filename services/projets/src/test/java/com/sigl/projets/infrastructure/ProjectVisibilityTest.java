@@ -2,22 +2,28 @@ package com.sigl.projets.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 import com.sigl.projets.application.ProjectService;
+import com.sigl.projets.application.ApprenticeDirectory;
 import com.sigl.projets.application.ProjectService.ProjectDetails;
+import com.sigl.projets.application.ProjectService.ProjectFilter;
 import com.sigl.projets.application.ProjectService.TeamView;
 import com.sigl.projets.application.ProjectService.Viewer;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.Milestone;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.ProjectStatus;
+import com.sigl.projets.domain.VisibilityLevel;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -30,12 +36,14 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
   private static final LocalDate END = LocalDate.of(2027, 6, 30);
 
   @Autowired ProjectService service;
+  @MockBean ApprenticeDirectory apprentices;
 
   private final UUID manager = UUID.randomUUID();
   private final UUID teamMember = UUID.randomUUID();
   private final UUID authorizedByName = UUID.randomUUID();
   private final UUID otherCollaborator = UUID.randomUUID();
   private final UUID managementUser = UUID.randomUUID();
+  private final UUID masterOfMember = UUID.randomUUID();
 
   private UUID internalPublic;
   private UUID restricted;
@@ -77,8 +85,16 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
     return team;
   }
 
+  private static Viewer collaborator(UUID user) {
+    return new Viewer(user, false, false);
+  }
+
+  private static ProjectFilter filterBy(String text) {
+    return new ProjectFilter(text, null, null);
+  }
+
   private List<UUID> visibleTo(UUID user, boolean management) {
-    return service.search(new Viewer(user, management), null, null).stream()
+    return service.search(new Viewer(user, management, false), filterBy(null)).stream()
         .map(Project::getId)
         .toList();
   }
@@ -116,7 +132,7 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
     UUID byDescription = project("HR portal", "The new INTRANET of HR", "INTERNAL_PUBLIC", "DRAFT");
     project("Extranet", "Customer portal", "INTERNAL_PUBLIC", "DRAFT");
 
-    List<Project> found = service.search(new Viewer(otherCollaborator, false), "intranet", null);
+    List<Project> found = service.search(collaborator(otherCollaborator), filterBy("intranet"));
 
     assertThat(found)
         .extracting(Project::getId)
@@ -125,7 +141,7 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
 
   @Test
   void hiddenProjectsNeverMatchASearch() {
-    List<Project> found = service.search(new Viewer(otherCollaborator, false), "restricted", null);
+    List<Project> found = service.search(collaborator(otherCollaborator), filterBy("restricted"));
 
     assertThat(found).isEmpty();
   }
@@ -135,7 +151,7 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
     UUID withPercent = project("Budget 100% cloud", "Migration", "INTERNAL_PUBLIC", "DRAFT");
     project("1000 users", "Load test", "INTERNAL_PUBLIC", "DRAFT");
 
-    assertThat(service.search(new Viewer(otherCollaborator, false), "100%", null))
+    assertThat(service.search(collaborator(otherCollaborator), filterBy("100%")))
         .extracting(Project::getId)
         .containsExactly(withPercent);
   }
@@ -144,21 +160,22 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
   void resultsAreSortedByName() {
     project("Accounting", "Ledger", "INTERNAL_PUBLIC", "DRAFT");
 
-    assertThat(service.search(new Viewer(otherCollaborator, false), null, null))
+    assertThat(service.search(collaborator(otherCollaborator), filterBy(null)))
         .extracting(Project::getName)
         .containsExactly("Accounting", "Intranet public");
   }
 
   @Test
   void theStatusFilterKeepsOnlyThatStatus() {
-    assertThat(service.search(new Viewer(manager, false), null, ProjectStatus.DRAFT))
+    ProjectFilter drafts = new ProjectFilter(null, ProjectStatus.DRAFT, null);
+    assertThat(service.search(collaborator(manager), drafts))
         .extracting(Project::getId)
         .containsExactly(confidential);
   }
 
   @Test
   void aHiddenProjectAndAnUnknownOneAreRefusedAlike() {
-    Viewer viewer = new Viewer(otherCollaborator, false);
+    Viewer viewer = collaborator(otherCollaborator);
 
     assertThatThrownBy(() -> service.details(viewer, confidential))
         .isInstanceOf(ForbiddenActionException.class)
@@ -174,7 +191,7 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
     insertMilestone(restricted, "Delivery", END);
     insertMilestone(restricted, "Kick-off", START);
 
-    ProjectDetails details = service.details(new Viewer(teamMember, false), restricted);
+    ProjectDetails details = service.details(collaborator(teamMember), restricted);
 
     assertThat(details.project().getName()).isEqualTo("Intranet restricted");
     assertThat(details.teams()).extracting(TeamView::name).containsExactly("Analytics", "Back-end");
@@ -210,5 +227,49 @@ class ProjectVisibilityTest extends PostgresMigrationTest {
     jdbc.update(
         "INSERT INTO milestone (id, project_id, label, due_date) VALUES (?, ?, ?, ?)",
         UUID.randomUUID(), project, label, Date.valueOf(dueDate));
+  }
+
+  private List<UUID> visibleToMaster(UUID master, Set<UUID> apprenticesOfMaster) {
+    when(apprentices.apprenticesSupervisedBy(master)).thenReturn(apprenticesOfMaster);
+    return service.search(new Viewer(master, false, true), filterBy(null))
+        .stream()
+        .map(Project::getId)
+        .toList();
+  }
+
+  @Test
+  void theMasterOfAnApprenticeMemberSeesTheRestrictedProjectButNotTheConfidentialOne() {
+    assertThat(visibleToMaster(masterOfMember, Set.of(teamMember)))
+        .containsExactlyInAnyOrder(internalPublic, restricted);
+  }
+
+  @Test
+  void aMasterWhoseApprenticesAreNotMembersSeesOnlyInternalPublicProjects() {
+    assertThat(visibleToMaster(masterOfMember, Set.of(UUID.randomUUID())))
+        .containsExactly(internalPublic);
+  }
+
+  @Test
+  void theMasterOfAnApprenticeMemberOpensTheRestrictedProjectPage() {
+    when(apprentices.apprenticesSupervisedBy(masterOfMember)).thenReturn(Set.of(teamMember));
+
+    Viewer master = new Viewer(masterOfMember, false, true);
+
+    assertThat(service.details(master, restricted).project().getId()).isEqualTo(restricted);
+  }
+
+  @Test
+  void theVisibilityFilterKeepsOnlyThatLevelAmongVisibleProjects() {
+    assertThat(
+            service.search(
+                collaborator(manager),
+                new ProjectFilter(null, null, VisibilityLevel.RESTRICTED)))
+        .extracting(Project::getId)
+        .containsExactly(restricted);
+    assertThat(
+            service.search(
+                collaborator(otherCollaborator),
+                new ProjectFilter(null, null, VisibilityLevel.CONFIDENTIAL)))
+        .isEmpty();
   }
 }

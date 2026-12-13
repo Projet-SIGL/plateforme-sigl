@@ -10,6 +10,7 @@ import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -26,18 +27,24 @@ public final class ProjectSpecifications {
   private ProjectSpecifications() {}
 
   /**
-   * Rule R8: INTERNAL_PUBLIC for every user; RESTRICTED for the project manager, the members of
-   * its teams and the management; CONFIDENTIAL for the project manager and the users authorized
-   * by name only.
+   * Rule R8: INTERNAL_PUBLIC for every user; RESTRICTED for the members of the project teams,
+   * their leads (the project manager, and the apprenticeship master of an apprentice member) and
+   * the management; CONFIDENTIAL for the project manager and the users authorized by name only.
+   *
+   * @param supervisedApprentices the user ids of the apprentices this user supervises as a master
    */
-  public static Specification<Project> visibleTo(UUID userId, boolean management) {
+  public static Specification<Project> visibleTo(
+      UUID userId, boolean management, Set<UUID> supervisedApprentices) {
     return (project, query, cb) -> {
       Path<VisibilityLevel> level = project.get("visibilityLevel");
+      Set<UUID> members = new HashSet<>(supervisedApprentices);
+      members.add(userId);
       Predicate restrictedAccess =
           management
               ? cb.conjunction()
-              : cb.exists(teamMembership(project, query.subquery(UUID.class), cb, userId));
-      Predicate authorizedByName = cb.isMember(userId, project.<Set<UUID>>get("authorizedUserIds"));
+              : cb.exists(teamMembership(project, query.subquery(UUID.class), cb, members));
+      Predicate authorizedByName =
+          cb.isMember(userId, project.<Set<UUID>>get("authorizedUserIds"));
       return cb.or(
           cb.equal(level, VisibilityLevel.INTERNAL_PUBLIC),
           cb.equal(project.get("managerId"), userId),
@@ -46,13 +53,14 @@ public final class ProjectSpecifications {
     };
   }
 
+  /** A team of the project has at least one of these users as a member. */
   private static Subquery<UUID> teamMembership(
-      Root<Project> project, Subquery<UUID> subquery, CriteriaBuilder cb, UUID userId) {
+      Root<Project> project, Subquery<UUID> subquery, CriteriaBuilder cb, Set<UUID> users) {
     Root<Team> team = subquery.from(Team.class);
     Join<Team, UUID> member = team.join("memberIds");
     return subquery
         .select(team.get("id"))
-        .where(cb.equal(team.get("projectId"), project.get("id")), cb.equal(member, userId));
+        .where(cb.equal(team.get("projectId"), project.get("id")), member.in(users));
   }
 
   /** Case-insensitive match on the name or the description; a blank text matches everything. */
@@ -72,6 +80,14 @@ public final class ProjectSpecifications {
   public static Specification<Project> hasStatus(ProjectStatus status) {
     return (project, query, cb) ->
         status == null ? cb.conjunction() : cb.equal(project.get("status"), status);
+  }
+
+  /** No visibility level means every level the viewer may see. */
+  public static Specification<Project> hasVisibilityLevel(VisibilityLevel visibilityLevel) {
+    return (project, query, cb) ->
+        visibilityLevel == null
+            ? cb.conjunction()
+            : cb.equal(project.get("visibilityLevel"), visibilityLevel);
   }
 
   public static Specification<Project> hasId(UUID projectId) {

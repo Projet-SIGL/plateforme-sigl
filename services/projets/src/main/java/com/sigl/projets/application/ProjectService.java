@@ -2,6 +2,7 @@ package com.sigl.projets.application;
 
 import static com.sigl.projets.infrastructure.ProjectSpecifications.hasId;
 import static com.sigl.projets.infrastructure.ProjectSpecifications.hasStatus;
+import static com.sigl.projets.infrastructure.ProjectSpecifications.hasVisibilityLevel;
 import static com.sigl.projets.infrastructure.ProjectSpecifications.nameOrDescriptionContains;
 import static com.sigl.projets.infrastructure.ProjectSpecifications.visibleTo;
 
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,8 +35,14 @@ public class ProjectService {
       LocalDate endDate,
       VisibilityLevel visibilityLevel) {}
 
-  /** Who is looking at projects: R8 needs the user and whether they belong to the management. */
-  public record Viewer(UUID userId, boolean management) {}
+  /**
+   * Who is looking at projects: R8 needs the user, whether they belong to the management and
+   * whether they are an apprenticeship master.
+   */
+  public record Viewer(UUID userId, boolean management, boolean master) {}
+
+  /** Search criteria of story L01; a null criterion does not filter. */
+  public record ProjectFilter(String text, ProjectStatus status, VisibilityLevel visibilityLevel) {}
 
   public record TeamView(UUID id, String name, Set<UUID> memberIds) {}
 
@@ -46,12 +54,17 @@ public class ProjectService {
   private final ProjectRepository projects;
   private final TeamRepository teams;
   private final MilestoneRepository milestones;
+  private final ApprenticeDirectory apprentices;
 
   public ProjectService(
-      ProjectRepository projects, TeamRepository teams, MilestoneRepository milestones) {
+      ProjectRepository projects,
+      TeamRepository teams,
+      MilestoneRepository milestones,
+      ApprenticeDirectory apprentices) {
     this.projects = projects;
     this.teams = teams;
     this.milestones = milestones;
+    this.apprentices = apprentices;
   }
 
   @Transactional
@@ -71,13 +84,14 @@ public class ProjectService {
     return projects.save(project);
   }
 
-  /** Story L01: the projects the viewer may see (R8) whose name or description contains text. */
+  /** Story L01: the projects the viewer may see (R8) that match the filter. */
   @Transactional(readOnly = true)
-  public List<Project> search(Viewer viewer, String text, ProjectStatus status) {
+  public List<Project> search(Viewer viewer, ProjectFilter filter) {
     return projects.findAll(
-        visibleTo(viewer.userId(), viewer.management())
-            .and(nameOrDescriptionContains(text))
-            .and(hasStatus(status)),
+        visibleToViewer(viewer)
+            .and(nameOrDescriptionContains(filter.text()))
+            .and(hasStatus(filter.status()))
+            .and(hasVisibilityLevel(filter.visibilityLevel())),
         Sort.by("name"));
   }
 
@@ -86,7 +100,7 @@ public class ProjectService {
   public ProjectDetails details(Viewer viewer, UUID projectId) {
     Project project =
         projects
-            .findOne(visibleTo(viewer.userId(), viewer.management()).and(hasId(projectId)))
+            .findOne(visibleToViewer(viewer).and(hasId(projectId)))
             .orElseThrow(() -> new ForbiddenActionException(NO_ACCESS));
     List<TeamView> projectTeams =
         teams.findByProjectIdOrderByName(projectId).stream()
@@ -94,5 +108,11 @@ public class ProjectService {
             .toList();
     return new ProjectDetails(
         project, projectTeams, milestones.findByProjectIdOrderByDueDate(projectId));
+  }
+
+  private Specification<Project> visibleToViewer(Viewer viewer) {
+    Set<UUID> supervised =
+        viewer.master() ? apprentices.apprenticesSupervisedBy(viewer.userId()) : Set.of();
+    return visibleTo(viewer.userId(), viewer.management(), supervised);
   }
 }
