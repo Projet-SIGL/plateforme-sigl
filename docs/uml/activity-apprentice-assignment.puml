@@ -3,7 +3,8 @@
 ' Brouillon v0.2. Sources : fiche de CU « Positionner un apprenti sur un projet »
 ' (Partie 1 §1), user stories C06 et M02, glossaire (états d'une Affectation), règles R1 et R6,
 ' tableau d'API (Partie 2 §4 : 409 pour R1, décision du maître attitré), RT-02, RT-05,
-' hypothèses H-D03 (AffectationDécidée) et H-D04 (cumul de R1).
+' décision D03 du PPO (AffectationDécidée, validée sur #8 et #16), hypothèse H-D04 (cumul de R1),
+' décision du PPO sur #8 (pas d'affectation sur un projet Suspendu, Clôturé ou Archivé : 409).
 
 title Processus d'affectation d'un apprenti\n(vérification du calendrier, validation par le maître d'apprentissage)
 
@@ -33,6 +34,12 @@ if (Utilisateur = chef de ce projet\nou administrateur ?) then (non)
   :Refuser l'action (403);
   stop
 else (oui)
+endif
+
+if (Projet Suspendu, Clôturé\nou Archivé ?) then (oui)
+  :Refuser l'action (409 Conflict) :\n« Projet fermé aux affectations »;
+  stop
+else (non)
 endif
 
 |Chef de projet|
@@ -121,14 +128,14 @@ if (Décision ?) then (valider)
 else (refuser)
   :Passer l'affectation à l'état « Refusée »;
 endif
-:Publier l'événement AffectationDécidée\n(hypothèse H-D03);
+:Publier l'événement AffectationDécidée\n(D03);
 
 fork
   |Service Notifications|
   :Notifier le chef de projet\net l'apprenti de la décision;
 fork again
   |Service Appréciations|
-  :Enregistrer la décision : une affectation\n« Validée » prouve l'encadrement (R3, H-D03);
+  :Enregistrer la décision : une affectation\n« Validée » (puis « Terminée ») prouve\nl'encadrement (R3, D03);
 end fork
 
 stop
@@ -138,9 +145,10 @@ floating note left
   authentifié (Keycloak, via la passerelle).
   Le chef de projet peut abandonner
   la saisie à tout moment.
-  Hypothèses en attente de validation :
-  H-D03 : seule une affectation « Validée »
-  (AffectationDécidée) prouve l'encadrement (R3) ;
+  Décision D03 : seules les affectations
+  « Validées » ou « Terminées » prouvent
+  l'encadrement (R3) ; « Proposée » ne compte pas.
+  Hypothèse en attente de validation :
   H-D04 : le cumul de R1 compte les affectations
   « Proposées » et « Validées ».
 end note

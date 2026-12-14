@@ -4,7 +4,8 @@
 ' Sources : scénario de référence du sujet (Projet SIGL p. 3 et cours p. 27), user story C06
 ' (endpoints, événement ApprentiAffecté), fiche de CU « Positionner un apprenti » (Partie 1 §1),
 ' tableau d'API (Partie 2 §4 : 201, 400, 403, 409, 503 ; décision du maître attitré ; routes /internal/**),
-' arbre de navigation (route /projets/:id/affecter), règle R6, hypothèses H-D03 et H-D04.
+' arbre de navigation (route /projets/:id/affecter), règle R6, décision D03, hypothèse H-D04,
+' décision du PPO sur #8 (pas d'affectation sur un projet Suspendu, Clôturé ou Archivé : 409).
 ' Projets appelle aussi /internal/apprentis/{id}/references (R6) : Partie 2 §4 doit le lister comme appelant.
 
 title Positionnement d'un apprenti sur un projet avec détection de conflit
@@ -68,13 +69,17 @@ alt Jeton absent, invalide ou expiré
 else Jeton valide
   GW -> PRJ : POST /api/projets/{id}/affectations\n(routage, identité et rôles transmis)
   activate PRJ
-  PRJ -> PRJ : Vérifier les droits :\nchef de ce projet ou ADMIN
+  PRJ -> PRJ : Vérifier les droits (chef de ce projet\nou ADMIN) et l'état du projet
 
   alt Utilisateur non autorisé
     PRJ --> GW : 403 Forbidden
     GW --> UI : 403 Forbidden
     UI --> CP : « Action non autorisée »
-  else Utilisateur autorisé
+  else Projet Suspendu, Clôturé ou Archivé
+    PRJ --> GW : 409 Conflict
+    GW --> UI : 409
+    UI --> CP : « Ce projet n'accepte plus d'affectation »
+  else Utilisateur autorisé, projet Brouillon ou En cours
     PRJ -> APP : GET /internal/apprentis/{id}/calendrier?debut=&fin=\n(compte de service, timeout + disjoncteur Resilience4j)
 
     alt Service Apprentis indisponible (délai dépassé ou disjoncteur ouvert)
@@ -137,7 +142,7 @@ else Validation alors que les dates ou le taux total (R1)\nne sont plus respect�
   UI --> MA : « Affectation impossible à valider » :\nelle reste « Proposée »
 else Décision acceptée
   PRJ -> DBP : UPDATE affectation (« Validée » ou « Refusée »)
-  PRJ ->> MQ : publier AffectationDécidée (hypothèse H-D03)\n{affectationId, projetId, chefProjetId, apprentiId,\ndecision, deciderId, dateDebut, dateFin}
+  PRJ ->> MQ : publier AffectationDécidée (D03)\n{affectationId, projetId, chefProjetId, apprentiId,\ndecision, deciderId, dateDebut, dateFin}
   PRJ --> GW : 200 OK
   deactivate PRJ
   GW --> UI : 200 OK
@@ -148,7 +153,7 @@ else Décision acceptée
     NOT -> NOT : Notifier le chef de projet\net l'apprenti de la décision
   else
     MQ ->> APR : AffectationDécidée
-    APR -> APR : decision = VALIDATED : le chef de projet\na encadré l'apprenti sur la période (R3, H-D03)
+    APR -> APR : decision = VALIDATED : le chef de projet\na encadré l'apprenti sur la période (R3, D03)
   end
 end
 

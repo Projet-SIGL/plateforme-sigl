@@ -1,6 +1,6 @@
 @startuml sequence-appraisal-summary-1
 ' Partie 1 §3 - Saisie d'une appréciation et génération de la fiche de synthèse (1/2)
-' Brouillon v0.3. Sources : gabarit, user stories C12, M04, R08, règle R3, hypothèse H-D03, glossaire (états d'une
+' Brouillon v0.3. Sources : gabarit, user stories C12, M04, R08, règle R3, décision D03 (#16), glossaire (états d'une
 ' Appréciation), dictionnaire de données et découpage de Gaëtan (service Appréciations :
 ' /api/appreciations/**, /api/syntheses/** ; PostgreSQL ; binaires dans MinIO / Azure Blob).
 ' Endpoints marqués (proposition) : à valider avec Adam (Partie 2 §4).
@@ -36,16 +36,14 @@ CP -> UI : Remplir la grille de compétences\n(/apprentis/:id/evaluations)
 UI -> GW : POST /api/appreciations (proposition)\n{apprentiId, projetId, periode, criteres}\n+ JWT
 GW -> APR : Jeton vérifié, routage
 activate APR
-APR -> APR : Vérifier R3 : une affectation « Validée » sur un projet\ndu chef de projet chevauche la période. L'affectation, ses dates\net sa décision sont reçues via AffectationDécidée\n(ApprentiAffecté ne suffit pas)
+APR -> APR : Vérifier R3 : une affectation « Validée » ou « Terminée »\nsur un projet du chef de projet chevauche la période. L'affectation, ses dates\net sa décision sont reçues via AffectationDécidée\n(ApprentiAffecté ne suffit pas)
 
 note right of APR
-  Hypothèse H-D03 (en attente de validation) :
-  une affectation seulement « Proposée »
-  ne prouve pas l'encadrement (RT-28).
+  Décision D03 : une affectation seulement
+  « Proposée » ne prouve pas l'encadrement (RT-28).
   Une fin anticipée (PATCH /fin) ne publie
-  aucun événement aujourd'hui : Appréciations
-  s'en tient aux dates de AffectationDécidée.
-  Ajouter un événement de fin relève de D05.
+  pas d'événement : Appréciations s'en tient
+  aux dates de AffectationDécidée (D05).
 end note
 
 alt R3 non respectée

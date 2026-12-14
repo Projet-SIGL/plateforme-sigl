@@ -1,6 +1,6 @@
 @startuml sequence-appraisal-summary-2
 ' Partie 1 §3 - Saisie d'une appréciation et génération de la fiche de synthèse (2/2)
-' Brouillon v0.3. Sources : user stories M05, R08, E02, E04, P08, hypothèses H-D01 et H-D02, règle R9 (transmission seulement
+' Brouillon v0.3. Sources : user stories M05, R08, E02, E04, P08, décisions D01 et D02 (#16), règle R9 (transmission seulement
 ' après validation par le maître, 409 sinon), règle R7 (l'école ne voit que les fiches de synthèse),
 ' dictionnaire de données (AppraisalSummary : validatedByMaster, sentToSchool), découpage de Gaëtan
 ' (service Appréciations : /api/syntheses/**).
@@ -34,8 +34,8 @@ autonumber "<b>[0]"
 
 == 3. Validation par le maître d'apprentissage (M05) ==
 
-MA -> UI : Consulter la fiche, puis « Valider »
-UI -> GW : POST /api/syntheses/{id}/validation\n(proposition) + JWT
+MA -> UI : Consulter la fiche, puis « Valider »\nou « Demander une correction » sur une appréciation
+UI -> GW : POST /api/syntheses/{id}/validation\nou POST /api/appreciations/{id}/correction\n(propositions) + JWT
 GW -> APR : Jeton vérifié, routage
 activate APR
 APR -> APP : GET /internal/apprentis/{id}/references\n(compte de service)
@@ -45,14 +45,23 @@ alt N'est pas le maître de l'apprenti
   APR --> GW : 403 Forbidden
   GW --> UI : 403
   UI --> MA : « Action non autorisée »
-else Maître de l'apprenti
+else Maître de l'apprenti, demande de correction
+  note right of UI
+    Pas d'état « refusée » pour la fiche : après
+    la correction, le RH régénère la fiche.
+  end note
+  APR -> APR : Appréciation concernée :\nSoumise → Brouillon (SUBMITTED → DRAFT)
+  APR --> GW : 200 OK
+  GW --> UI : 200 OK
+  UI --> MA : Correction demandée
+else Maître de l'apprenti, validation
   APR -> APR : validatedByMaster = true ;\nappréciations de la période VALIDATED
 
   note right of APR
-    Hypothèse H-D02 (en attente de validation) :
-    la validation de la fiche fait passer les
-    appréciations qu'elle regroupe à VALIDATED ;
-    pas de validation individuelle séparée.
+    Décision D02 : la validation de la fiche fait
+    passer les appréciations qu'elle regroupe à
+    VALIDATED (figées) ; pas de validation
+    individuelle séparée.
   end note
 
   APR --> GW : 200 OK
@@ -94,9 +103,9 @@ APR -> APP : GET /internal/apprentis/{id}/references\n(compte de service)
 APP --> APR : école de l'apprenti
 
 note right of APR
-  Hypothèse H-D01 (en attente de validation) :
-  l'école ne lit la fiche qu'après sa transmission
-  par le RH (sentToSchool = true).
+  Décision D01 : l'école ne lit la fiche qu'après
+  sa transmission par le RH (sentToSchool = true) ;
+  validée mais pas transmise, elle reçoit 403.
 end note
 
 
