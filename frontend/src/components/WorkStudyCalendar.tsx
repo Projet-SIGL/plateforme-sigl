@@ -43,7 +43,8 @@ interface WorkStudyCalendarProps {
 export function WorkStudyCalendar({ periods, onRangeChange, initialDate }: WorkStudyCalendarProps) {
   const theme = useTheme();
   // CSS variables follow the light or dark scheme without re-rendering the calendar.
-  const palette = theme.vars?.palette.calendar ?? theme.palette.calendar;
+  const vars = theme.vars?.palette ?? theme.palette;
+  const palette = vars.calendar;
 
   const events = useMemo<EventInput[]>(
     () =>
@@ -72,7 +73,25 @@ export function WorkStudyCalendar({ periods, onRangeChange, initialDate }: WorkS
   };
 
   return (
-    <Box sx={{ '& .fc-event': { borderLeftWidth: 4 } }}>
+    <Box
+      sx={{
+        // FullCalendar ships light colours only: map its variables onto the theme's scheme.
+        '--fc-page-bg-color': vars.background.default,
+        '--fc-neutral-bg-color': vars.background.paper,
+        '--fc-border-color': vars.divider,
+        '--fc-today-bg-color': vars.action.hover,
+        '--fc-button-bg-color': vars.primary.main,
+        '--fc-button-border-color': vars.primary.main,
+        '--fc-button-text-color': vars.primary.contrastText,
+        '--fc-button-hover-bg-color': vars.primary.dark,
+        '--fc-button-hover-border-color': vars.primary.dark,
+        '--fc-button-active-bg-color': vars.primary.dark,
+        '--fc-button-active-border-color': vars.primary.dark,
+        color: vars.text.primary,
+        '& .fc-col-header-cell': { backgroundColor: vars.background.paper },
+        '& .fc-event': { borderLeftWidth: 4 },
+      }}
+    >
       <FullCalendar
         plugins={[dayGridPlugin]}
         locale={frLocale}
