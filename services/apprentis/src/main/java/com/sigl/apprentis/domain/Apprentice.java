@@ -25,6 +25,10 @@ public class Apprentice {
   @Column(nullable = false)
   private boolean archived;
 
+  /** Keycloak account of the apprentice (sub of the JWT), set when the account is provisioned. */
+  @Column(name = "user_id", unique = true)
+  private UUID userId;
+
   protected Apprentice() {}
 
   public Apprentice(String name, UUID schoolId, UUID masterId) {
@@ -32,6 +36,16 @@ public class Apprentice {
     this.name = name;
     this.schoolId = schoolId;
     this.masterId = masterId;
+  }
+
+  public Apprentice(String name, UUID schoolId, UUID masterId, UUID userId) {
+    this(name, schoolId, masterId);
+    this.userId = userId;
+  }
+
+  /** True when the given Keycloak account is the apprentice themselves. */
+  public boolean belongsTo(UUID accountId) {
+    return userId != null && userId.equals(accountId);
   }
 
   public UUID getId() {
@@ -52,5 +66,9 @@ public class Apprentice {
 
   public boolean isArchived() {
     return archived;
+  }
+
+  public UUID getUserId() {
+    return userId;
   }
 }

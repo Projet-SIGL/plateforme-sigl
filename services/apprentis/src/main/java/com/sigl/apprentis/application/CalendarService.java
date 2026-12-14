@@ -1,6 +1,8 @@
 package com.sigl.apprentis.application;
 
+import com.sigl.apprentis.domain.Apprentice;
 import com.sigl.apprentis.domain.CalendarPeriod;
+import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.PeriodType;
@@ -18,6 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CalendarService {
 
+  /**
+   * The caller of a calendar read: their Keycloak account, and whether one of their roles reads
+   * any apprentice's calendar (otherwise they read only their own, as an apprentice).
+   */
+  public record Reader(UUID accountId, boolean readsAnyCalendar) {}
+
   private final CalendarPeriodRepository periods;
   private final ApprenticeRepository apprentices;
 
@@ -30,6 +38,34 @@ public class CalendarService {
   public List<CalendarPeriod> list(UUID apprenticeId) {
     requireApprentice(apprenticeId);
     return periods.findByApprenticeIdOrderByStartDate(apprenticeId);
+  }
+
+  /**
+   * Reads the calendar periods that overlap [from, to], or all of them when both bounds are
+   * omitted. An apprentice reads only their own calendar (P01): any other file is refused with
+   * the same 403, whether it exists or not, so that ids cannot be probed.
+   */
+  @Transactional(readOnly = true)
+  public List<CalendarPeriod> read(Reader reader, UUID apprenticeId, LocalDate from, LocalDate to) {
+    if ((from == null) != (to == null)) {
+      throw new InvalidRequestException("debut and fin must be given together");
+    }
+    if (from != null && from.isAfter(to)) {
+      throw new InvalidRequestException("debut must not be after fin");
+    }
+    if (reader.readsAnyCalendar()) {
+      requireApprentice(apprenticeId);
+    } else {
+      boolean own =
+          apprentices.findById(apprenticeId).filter(a -> a.belongsTo(reader.accountId())).isPresent();
+      if (!own) {
+        throw new ForbiddenActionException("An apprentice can only read their own calendar");
+      }
+    }
+    return from == null
+        ? periods.findByApprenticeIdOrderByStartDate(apprenticeId)
+        : periods.findByApprenticeIdAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDate(
+            apprenticeId, to, from);
   }
 
   /** Adds one class or company period (R05). */

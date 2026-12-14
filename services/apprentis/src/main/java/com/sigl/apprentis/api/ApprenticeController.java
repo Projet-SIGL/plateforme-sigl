@@ -39,4 +39,10 @@ class ApprenticeController {
     Viewer viewer = new Viewer(school, claim == null ? null : UUID.fromString(claim));
     return service.search(viewer, recherche).stream().map(ApprenticeResponse::of).toList();
   }
+
+  @GetMapping("/moi")
+  @PreAuthorize("hasRole('APPRENTICE')")
+  ApprenticeResponse mine(@AuthenticationPrincipal Jwt jwt) {
+    return ApprenticeResponse.of(service.mine(Accounts.idOf(jwt)));
+  }
 }
