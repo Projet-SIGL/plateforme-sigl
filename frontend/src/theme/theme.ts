@@ -1,3 +1,4 @@
+import { outlinedInputClasses } from '@mui/material/OutlinedInput';
 import { createTheme, type ColorSystemOptions } from '@mui/material/styles';
 
 /**
@@ -46,10 +47,13 @@ declare module '@mui/material/styles' {
   interface Palette {
     visibility: VisibilityPalette;
     calendar: CalendarPalette;
+    /** Border of an enabled control (outlined input); 3:1 against both backgrounds (WCAG 1.4.11). */
+    controlBorder: string;
   }
   interface PaletteOptions {
     visibility?: VisibilityPalette;
     calendar?: CalendarPalette;
+    controlBorder?: string;
   }
 }
 
@@ -108,6 +112,7 @@ export const lightPalette = {
   text: { primary: grey[900], secondary: grey[600], disabled: grey[400] },
   background: { default: grey[50], paper: '#FFFFFF' },
   divider: grey[200],
+  controlBorder: grey[500],
   Alert: {
     successColor: '#14572A',
     successStandardBg: '#E3F4E8',
@@ -159,6 +164,7 @@ export const darkPalette = {
   text: { primary: '#E8EBF2', secondary: '#A7B0C0', disabled: '#6F7A8E' },
   background: { default: '#10141C', paper: '#181D28' },
   divider: '#2E3646',
+  controlBorder: '#6F7A8E',
   Alert: {
     successColor: '#A5E6B6',
     successStandardBg: '#15301E',
@@ -205,5 +211,38 @@ export const theme = createTheme({
   colorSchemes: {
     light: { palette: lightPalette },
     dark: { palette: darkPalette },
+  },
+  components: {
+    MuiOutlinedInput: {
+      styleOverrides: {
+        // MUI's default outline is 23 % black or white, below 3:1. Hover, focus, error and
+        // disabled keep MUI's own colours: their selectors are more specific than this one.
+        notchedOutline: ({ theme }) => ({
+          borderColor: (theme.vars ?? theme).palette.controlBorder,
+        }),
+        root: ({ theme }) => ({
+          // On touch screens MUI resets the hover outline to its 23 % default.
+          '@media (hover: none)': {
+            [`&:hover .${outlinedInputClasses.notchedOutline}`]: {
+              borderColor: (theme.vars ?? theme).palette.controlBorder,
+            },
+          },
+        }),
+      },
+    },
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          variants: [
+            {
+              // MUI draws the outline at 50 % opacity of the button colour, below 3:1.
+              // The full colour is the label colour, already checked against both backgrounds.
+              props: { variant: 'outlined' },
+              style: { borderColor: 'currentColor' },
+            },
+          ],
+        },
+      },
+    },
   },
 });
