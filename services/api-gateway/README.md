@@ -15,6 +15,11 @@ Single entry point of the React client (Spring Cloud Gateway, port 8080).
   so the client does not send the user back to the login page during an outage.
 - Never exposes the service-to-service routes `/internal/**` (`403`).
 - Applies CORS for the React client origins (any request header, no credentials).
+- Publishes the API documentation of every service (T05): one Swagger UI at
+  `/swagger-ui.html`, with a drop-down per service. The gateway routes
+  `/v3/api-docs/<service>` to the `/v3/api-docs` of that service, so the services stay
+  private. The documentation is readable without a token; the API calls still need one.
+  Set `SPRINGDOC_ENABLED=false` in production to turn it off.
 
 | Prefix | Service | Default URL |
 |---|---|---|
@@ -25,6 +30,15 @@ Single entry point of the React client (Spring Cloud Gateway, port 8080).
 | `/api/appreciations`, `/api/grilles`, `/api/syntheses` | Appréciations | `http://localhost:8085` |
 | `/api/notifications` | Notifications | `http://localhost:8086` |
 
+| Documentation | Service |
+|---|---|
+| `/v3/api-docs/apprentis` | Apprentis & alternance |
+| `/v3/api-docs/projets` | Projets |
+| `/v3/api-docs/ressources` | Ressources & architecture |
+| `/v3/api-docs/reunions-documents` | Réunions & documents |
+| `/v3/api-docs/appreciations` | Appréciations |
+| `/v3/api-docs/notifications` | Notifications |
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |
@@ -33,6 +47,7 @@ Single entry point of the React client (Spring Cloud Gateway, port 8080).
 | `KEYCLOAK_JWK_SET_URI` | `${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/certs` | Realm public keys; set it when the gateway reaches Keycloak through an internal host name |
 | `SIGL_API_AUDIENCE` | `sigl-api` | Audience required in the token |
 | `SIGL_ALLOWED_ORIGINS` | `http://localhost:5173` | CORS origins, comma-separated; must match the `sigl-frontend` web origins of the realm |
+| `SPRINGDOC_ENABLED` | `true` | Swagger UI and service documents; `false` in production |
 | `APPRENTIS_SERVICE_URL`, `PROJETS_SERVICE_URL`, `RESSOURCES_SERVICE_URL`, `REUNIONS_DOCUMENTS_SERVICE_URL`, `APPRECIATIONS_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL` | see the table above | Service base URLs |
 
 ## Run and test

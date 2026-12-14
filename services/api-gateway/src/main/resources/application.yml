@@ -35,8 +35,71 @@ spring:
           uri: ${NOTIFICATIONS_SERVICE_URL:http://localhost:8086}
           predicates:
             - Path=/api/notifications/**
+        # OpenAPI documents of the services, read by the Swagger UI of the gateway (T05).
+        - id: apprentis-api-docs
+          uri: ${APPRENTIS_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/v3/api-docs/apprentis
+          filters:
+            - SetPath=/v3/api-docs
+        - id: projets-api-docs
+          uri: ${PROJETS_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/v3/api-docs/projets
+          filters:
+            - SetPath=/v3/api-docs
+        - id: ressources-api-docs
+          uri: ${RESSOURCES_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/v3/api-docs/ressources
+          filters:
+            - SetPath=/v3/api-docs
+        - id: reunions-documents-api-docs
+          uri: ${REUNIONS_DOCUMENTS_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/v3/api-docs/reunions-documents
+          filters:
+            - SetPath=/v3/api-docs
+        - id: appreciations-api-docs
+          uri: ${APPRECIATIONS_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/v3/api-docs/appreciations
+          filters:
+            - SetPath=/v3/api-docs
+        - id: notifications-api-docs
+          uri: ${NOTIFICATIONS_SERVICE_URL:http://localhost:8086}
+          predicates:
+            - Path=/v3/api-docs/notifications
+          filters:
+            - SetPath=/v3/api-docs
+
+# One Swagger UI for every service (T05): only the gateway is reachable from outside.
+# The gateway has no business route of its own: its own document is moved out of the way of
+# the service documents and left out of the Swagger UI list.
+springdoc:
+  api-docs:
+    enabled: ${sigl.api-docs.enabled}
+    path: /v3/api-docs/gateway
+  swagger-ui:
+    enabled: ${sigl.api-docs.enabled}
+    urls:
+      - name: apprentis
+        url: /v3/api-docs/apprentis
+      - name: projets
+        url: /v3/api-docs/projets
+      - name: ressources
+        url: /v3/api-docs/ressources
+      - name: reunions-documents
+        url: /v3/api-docs/reunions-documents
+      - name: appreciations
+        url: /v3/api-docs/appreciations
+      - name: notifications
+        url: /v3/api-docs/notifications
 
 sigl:
+  api-docs:
+    # Public documentation; set SPRINGDOC_ENABLED=false in production.
+    enabled: ${SPRINGDOC_ENABLED:true}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/sigl}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:${sigl.security.issuer-uri}/protocol/openid-connect/certs}

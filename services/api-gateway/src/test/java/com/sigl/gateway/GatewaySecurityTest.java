@@ -34,6 +34,8 @@ class GatewaySecurityTest {
 
     private static final String FRONTEND_ORIGIN = "http://localhost:5173";
 
+    private static final String OPENAPI_DOCUMENT = "{\"openapi\":\"3.0.1\",\"paths\":{}}";
+
     private static final TestTokens TOKENS = new TestTokens();
     private static final MockWebServer KEYCLOAK = new MockWebServer();
     private static final Map<String, MockWebServer> SERVICES = Map.of(
@@ -62,6 +64,11 @@ class GatewaySecurityTest {
             service.setDispatcher(new Dispatcher() {
                 @Override
                 public MockResponse dispatch(RecordedRequest request) {
+                    if ("/v3/api-docs".equals(request.getPath())) {
+                        return new MockResponse()
+                                .setHeader(HttpHeaders.CONTENT_TYPE, "application/json")
+                                .setBody(OPENAPI_DOCUMENT);
+                    }
                     return new MockResponse().setResponseCode(200).setBody("ok");
                 }
             });
@@ -256,5 +263,40 @@ class GatewaySecurityTest {
     void exposesHealthWithoutToken() {
         client.get().uri("/actuator/health").exchange()
                 .expectStatus().isOk();
+    }
+
+    @Test
+    void servesTheSwaggerUiWithoutToken() {
+        client.get().uri("/swagger-ui.html").exchange()
+                .expectStatus().is3xxRedirection();
+        client.get().uri("/webjars/swagger-ui/index.html").exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void listsTheDocumentOfEveryServiceInTheSwaggerUi() {
+        client.get().uri("/v3/api-docs/gateway/swagger-config").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.urls.length()").isEqualTo(6)
+                .jsonPath("$.urls[?(@.name == 'projets')].url").isEqualTo("/v3/api-docs/projets");
+    }
+
+    @ParameterizedTest(name = "/v3/api-docs/{0} reaches {1}")
+    @CsvSource({
+            "apprentis, APPRENTIS",
+            "projets, PROJETS",
+            "ressources, RESSOURCES",
+            "reunions-documents, REUNIONS_DOCUMENTS",
+            "appreciations, APPRECIATIONS",
+            "notifications, NOTIFICATIONS"})
+    void routesTheOpenApiDocumentOfEachServiceWithoutToken(String path, String service) {
+        int forwardedBefore = SERVICES.get(service).getRequestCount();
+
+        client.get().uri("/v3/api-docs/" + path).exchange()
+                .expectStatus().isOk()
+                .expectBody().json(OPENAPI_DOCUMENT);
+
+        assertThat(SERVICES.get(service).getRequestCount()).isEqualTo(forwardedBefore + 1);
     }
 }
