@@ -38,10 +38,10 @@ U -> UI : Ouvrir la page d'un projet
 UI -> GW : GET /api/projets/{id} + JWT
 GW -> GW : Vérifier le JWT (signature, expiration,\németteur, audience sigl-api)\net lire les rôles (realm_access.roles)
 
-alt Seul rôle SCHOOL (R7 : l'école n'accède jamais aux projets)
+alt SCHOOL seul, ou aucun autre rôle de la plate-forme (R7)
   GW --> UI : 403 Forbidden (sans appeler Projets)
   UI --> U : « Accès non autorisé »
-else Autre rôle (seul ou avec SCHOOL)
+else Au moins un rôle autre que SCHOOL\n(les rôles se cumulent, Partie 2 §6)
   GW -> PRJ : Routage (jeton transmis : identité et rôles)
   activate PRJ
   PRJ -> PRJ : Contrôler à nouveau R7 (défense en profondeur,\nPartie 2 §7), puis lire le projet : niveau de\nvisibilité, équipes, chef de projet,\nautorisations nominatives
@@ -106,7 +106,9 @@ UI -> UI : Assembler la page : EnTeteProjet (badge de visibilité),\nListeEquipe
 UI --> U : Afficher la page du projet
 
 note over U, GH
-  La passerelle applique seulement R7 (SCHOOL seul refusé sur /api/projets, /api/ressources, /api/reunions, /api/documents, #119).
+  La passerelle applique seulement R7 : sans rôle autre que SCHOOL, /api/projets, /api/ressources, /api/reunions et /api/documents
+  répondent 403. Les rôles se cumulent (Partie 2 §6) : un contact école qui a aussi un autre rôle garde les droits de ce rôle,
+  ce qui ne contredit pas R7, qui porte sur le rôle école lui-même.
   Chaque service protège ses propres données : Ressources ne fait pas confiance au client et redemande à Projets,
   seul propriétaire de la visibilité, si l'utilisateur a accès. La recherche de projets (/projets) applique le même filtre R8.
 end note

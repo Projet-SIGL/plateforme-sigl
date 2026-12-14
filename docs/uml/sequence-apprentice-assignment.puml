@@ -5,6 +5,7 @@
 ' (endpoints, événement ApprentiAffecté), fiche de CU « Positionner un apprenti » (Partie 1 §1),
 ' tableau d'API (Partie 2 §4 : 201, 400, 403, 409, 503 ; décision du maître attitré ; routes /internal/**),
 ' arbre de navigation (route /projets/:id/affecter), règle R6, hypothèses H-D03 et H-D04.
+' Projets appelle aussi /internal/apprentis/{id}/references (R6) : Partie 2 §4 doit le lister comme appelant.
 
 title Positionnement d'un apprenti sur un projet avec détection de conflit
 
@@ -125,11 +126,6 @@ GW -> PRJ : Jeton vérifié, routage
 activate PRJ
 PRJ -> APP : GET /internal/apprentis/{id}/references\n(compte de service)
 APP --> PRJ : 200 OK : maître attitré (masterId)
-note right of APP
-  Partie 2 §4 à compléter :
-  Projets appelle aussi cette route
-  (seul Appréciations y figure).
-end note
 
 alt N'est pas le maître attitré de l'apprenti (R6)
   PRJ --> GW : 403 Forbidden

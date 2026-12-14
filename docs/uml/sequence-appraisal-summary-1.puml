@@ -36,7 +36,7 @@ CP -> UI : Remplir la grille de compétences\n(/apprentis/:id/evaluations)
 UI -> GW : POST /api/appreciations (proposition)\n{apprentiId, projetId, periode, criteres}\n+ JWT
 GW -> APR : Jeton vérifié, routage
 activate APR
-APR -> APR : Vérifier R3 : une affectation « Validée » sur un projet\ndu chef de projet, dont les dates (reçues dans l'événement)\nchevauchent la période (reçue via AffectationDécidée ;\nApprentiAffecté ne suffit pas)
+APR -> APR : Vérifier R3 : une affectation « Validée » sur un projet\ndu chef de projet chevauche la période. L'affectation, ses dates\net sa décision sont reçues via AffectationDécidée\n(ApprentiAffecté ne suffit pas)
 
 note right of APR
   Hypothèse H-D03 (en attente de validation) :
