@@ -24,6 +24,10 @@ at startup from this folder.
 - Allowed redirect and web origin: `${SIGL_FRONTEND_URL}` only (Vite dev server,
   port 5173, by default). When the client is also served elsewhere (Nginx on port
   3000, story T03), add that origin here and to the gateway's `SIGL_ALLOWED_ORIGINS`.
+- Demo accounts also list `default-roles-sigl`: an imported user gets only the roles written in
+  the file, and without that default role (`manage-account`, `view-profile`) the account console
+  (`/realms/sigl/account`) fails with "Something went wrong". Accounts created in the admin console
+  get it automatically.
 - Demo accounts share one password and are for local development only. Staging and
   production accounts are created in the admin console, with their own passwords.
 - Placeholders `${SIGL_FRONTEND_URL}` and `${SIGL_DEMO_USER_PASSWORD}` are replaced
