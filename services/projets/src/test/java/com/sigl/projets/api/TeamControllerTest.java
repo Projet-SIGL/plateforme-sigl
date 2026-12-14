@@ -80,6 +80,16 @@ class TeamControllerTest {
   }
 
   @Test
+  void rejectsANameLongerThanTheColumn() throws Exception {
+    mvc.perform(
+            post("/api/projets/" + project + "/equipes")
+                .with(as("PROJECT_MANAGER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + "x".repeat(101) + "\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void aManagerOfAnotherProjectGets403() throws Exception {
     when(service.create(any(), any(), any())).thenThrow(new ForbiddenActionException("not yours"));
 
