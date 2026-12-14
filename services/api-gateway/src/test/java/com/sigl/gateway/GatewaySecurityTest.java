@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -35,6 +36,13 @@ class GatewaySecurityTest {
     private static final String FRONTEND_ORIGIN = "http://localhost:5173";
 
     private static final String OPENAPI_DOCUMENT = "{\"openapi\":\"3.0.1\",\"paths\":{}}";
+
+    /**
+     * Roles Keycloak adds to every account through the {@code default-roles-sigl} composite,
+     * so real tokens carry them next to the business role.
+     */
+    private static final List<String> KEYCLOAK_DEFAULT_ROLES =
+            List.of("default-roles-sigl", "offline_access", "uma_authorization");
 
     private static final TestTokens TOKENS = new TestTokens();
     private static final MockWebServer KEYCLOAK = new MockWebServer();
@@ -118,6 +126,8 @@ class GatewaySecurityTest {
             "/api/notifications, NOTIFICATIONS"
     })
     void routesValidRequestToItsServiceWithTheToken(String path, String service) throws InterruptedException {
+        // Other tests that get a 200 leave their forwarded request in the same fake server.
+        discardRecordedRequests(SERVICES.get(service));
         String token = TOKENS.validToken();
 
         client.get().uri(path)
@@ -194,6 +204,59 @@ class GatewaySecurityTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of("SCHOOL")))
                 .exchange()
                 .expectStatus().isForbidden();
+    }
+
+    @ParameterizedTest(name = "SCHOOL with the Keycloak default roles is refused on {0} (R7)")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToSchoolRoleWithKeycloakDefaultRoles(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL")))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @ParameterizedTest(name = "Keycloak default roles alone are refused on {0}")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToKeycloakDefaultRolesOnly(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(KEYCLOAK_DEFAULT_ROLES))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void keepsProjectAccessForBusinessRoleWithKeycloakDefaultRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("APPRENTICE")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void letsSchoolRoleWithKeycloakDefaultRolesReachTheApprenticeCalendar() {
+        client.get().uri("/api/apprentis/42/calendrier")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void keepsProjectAccessForSchoolContactWithAnotherRoleAndKeycloakDefaultRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION,
+                        "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL", "COLLABORATOR")))
+                .exchange()
+                .expectStatus().isOk();
     }
 
     @Test
@@ -298,5 +361,15 @@ class GatewaySecurityTest {
                 .expectBody().json(OPENAPI_DOCUMENT);
 
         assertThat(SERVICES.get(service).getRequestCount()).isEqualTo(forwardedBefore + 1);
+    }
+
+    private static void discardRecordedRequests(MockWebServer server) throws InterruptedException {
+        while (server.takeRequest(0, TimeUnit.MILLISECONDS) != null) {
+            // Only empties the queue.
+        }
+    }
+
+    private static List<String> withDefaultRoles(String... businessRoles) {
+        return Stream.concat(Stream.of(businessRoles), KEYCLOAK_DEFAULT_ROLES.stream()).toList();
     }
 }
