@@ -1,5 +1,7 @@
 server:
   port: 8082
+  # Behind the gateway: the OpenAPI document must announce the gateway address, not this one.
+  forward-headers-strategy: framework
 
 spring:
   application:
