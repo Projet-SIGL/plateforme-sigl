@@ -1,10 +1,17 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { SessionExpiredError } from '../auth/SessionExpiredError';
 import { ApiError } from './apiClient';
 
 const MAX_RETRIES = 3;
 
-/** Client errors (401, 403, 404, 409...) do not change on retry; server errors such as 503 may. */
+/**
+ * Client errors (401, 403, 404, 409...) and an expired session do not change on retry;
+ * server errors such as 503 and network failures may.
+ */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof SessionExpiredError) {
+    return false;
+  }
   if (error instanceof ApiError && error.status < 500) {
     return false;
   }

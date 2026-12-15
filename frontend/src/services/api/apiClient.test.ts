@@ -38,6 +38,13 @@ describe('createApiClient', () => {
     expect(sentHeaders(fetchMock).get('Content-Type')).toBe('application/json');
   });
 
+  it('returns undefined for a success without a body, e.g. a 200 to a PATCH', async () => {
+    mockFetch(new Response('', { status: 200 }));
+    const request = createApiClient(BASE_URL, async () => 'token-1');
+
+    await expect(request('/projets/12', { method: 'PATCH', body: '{}' })).resolves.toBeUndefined();
+  });
+
   it('lets the browser set the content type of uploads', async () => {
     const fetchMock = mockFetch(new Response(null, { status: 204 }));
     const request = createApiClient(BASE_URL, async () => 'token-1');
