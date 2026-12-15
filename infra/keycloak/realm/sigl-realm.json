@@ -31,7 +31,8 @@
       { "name": "APPRENTICE", "description": "Apprenti" },
       { "name": "MASTER", "description": "Maître d'apprentissage" },
       { "name": "COLLABORATOR", "description": "Collaborateur, membre d'une équipe projet" },
-      { "name": "SCHOOL", "description": "École : tuteur pédagogique et contact école" }
+      { "name": "SCHOOL", "description": "École : tuteur pédagogique et contact école" },
+      { "name": "INTERNAL_SERVICE", "description": "Compte de service d'un microservice, pour les routes /internal/** ; jamais donné à une personne" }
     ]
   },
   "clients": [
@@ -69,6 +70,28 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "sigl-notifications",
+      "name": "Compte de service du service Notifications",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SIGL_NOTIFICATIONS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-sigl-notifications",
+      "enabled": true,
+      "serviceAccountClientId": "sigl-notifications",
+      "realmRoles": ["INTERNAL_SERVICE"]
     }
   ]
 }

@@ -5,7 +5,7 @@ at startup from this folder.
 
 | File | Content | Imported in |
 |---|---|---|
-| `realm/sigl-realm.json` | Realm, the 8 roles of the glossary, the `sigl-frontend` client | Every environment |
+| `realm/sigl-realm.json` | Realm, the 8 roles of the glossary, the `INTERNAL_SERVICE` role, the `sigl-frontend` client and the service account clients | Every environment |
 | `demo-users/sigl-users-0.json` | One demo account per role (`demo-admin`, `demo-hr`, `demo-management`, `demo-project-manager`, `demo-apprentice`, `demo-master`, `demo-collaborator`, `demo-school`) | Local only: never staging or production |
 
 ## Realm settings
@@ -16,6 +16,14 @@ at startup from this folder.
 - Client `sigl-frontend`: public client, Authorization Code flow with PKCE (S256),
   no password grant. Its access tokens carry the `sigl-api` audience checked by the
   gateway.
+- Role `INTERNAL_SERVICE`: given only to the service accounts of the microservices,
+  never to a person. Each service opens `/internal/**` to this role alone, so a user
+  JWT gets 403 there (RT-25). The gateway never routes `/internal/**`.
+- Client `sigl-notifications`: confidential client, client credentials grant only
+  (no browser flow, no password grant). Its service account has the
+  `INTERNAL_SERVICE` role; its tokens do not carry the `sigl-api` audience, so the
+  gateway refuses them. The Notifications service uses it to call
+  `/internal/ecoles/{id}/contacts` on Apprentis.
 - Password policy: 12 characters, one upper case, one lower case, one digit, not the
   user name or e-mail. Brute-force protection: temporary lockout after 5 failures.
 - Self-registration is off: accounts are created by an administrator in the Keycloak
@@ -30,8 +38,9 @@ at startup from this folder.
   get it automatically.
 - Demo accounts share one password and are for local development only. Staging and
   production accounts are created in the admin console, with their own passwords.
-- Placeholders `${SIGL_FRONTEND_URL}` and `${SIGL_DEMO_USER_PASSWORD}` are replaced
-  from environment variables at import time: no password is stored in the repository.
+- Placeholders `${SIGL_FRONTEND_URL}`, `${SIGL_DEMO_USER_PASSWORD}` and
+  `${SIGL_NOTIFICATIONS_CLIENT_SECRET}` are replaced from environment variables at
+  import time: no password or client secret is stored in the repository.
 
 ## Run locally
 
