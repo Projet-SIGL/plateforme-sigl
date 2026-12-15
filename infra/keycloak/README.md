@@ -19,8 +19,11 @@ at startup from this folder.
 - Password policy: 12 characters, one upper case, one lower case, one digit, not the
   user name or e-mail. Brute-force protection: temporary lockout after 5 failures.
 - Self-registration is off: accounts are created by an administrator in the Keycloak
-  admin console (stories A01 to A03). "Forgot password" is off until an SMTP server
-  is configured (story U02), so acceptance test RT-32 cannot be run before then.
+  admin console (stories A01 to A03).
+- "Forgot password" is on (story U02): Keycloak e-mails a single-use reset link. The
+  SMTP server comes from `SIGL_SMTP_HOST`, `SIGL_SMTP_PORT` and `SIGL_SMTP_FROM`
+  (no authentication, no TLS). Locally they point at the Mailpit container;
+  staging and production must set them to a real relay before the realm is imported.
 - Allowed redirect and web origin: `${SIGL_FRONTEND_URL}` only (Vite dev server,
   port 5173, by default). When the client is also served elsewhere (Nginx on port
   3000, story T03), add that origin here and to the gateway's `SIGL_ALLOWED_ORIGINS`.
@@ -42,6 +45,11 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 
 - Admin console: http://localhost:8180/admin (bootstrap admin from `infra/.env`)
 - Realm issuer: http://localhost:8180/realms/sigl
+- Mail inbox (Mailpit): http://localhost:8025, every e-mail sent by Keycloak lands there
+
+To check "forgot password" (acceptance test RT-32): on the login page, choose
+"Mot de passe oublié ?", enter a demo account (for example `demo-apprentice`), open
+the e-mail in Mailpit and follow the link. The link works once; a second use is refused.
 
 If Keycloak stops at startup with `invalidPasswordMinLengthMessage` (or another
 `invalidPassword...` message), `SIGL_DEMO_USER_PASSWORD` does not satisfy the realm
