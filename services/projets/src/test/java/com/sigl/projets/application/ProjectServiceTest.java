@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sigl.projets.application.ProjectService.NewProject;
-import com.sigl.projets.domain.DuplicateNameException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.VisibilityLevel;
@@ -62,7 +62,7 @@ class ProjectServiceTest {
                     manager,
                     request(
                         "Refonte de l'intranet", LocalDate.of(2030, 4, 1), LocalDate.of(2030, 6, 30))))
-        .isInstanceOf(DuplicateNameException.class);
+        .isInstanceOf(DuplicateResourceException.class);
     verify(projects, never()).save(any());
   }
 

@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sigl.projets.application.ProjectService;
-import com.sigl.projets.domain.DuplicateNameException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.VisibilityLevel;
@@ -97,7 +97,7 @@ class ProjectControllerTest {
 
   @Test
   void aDuplicateNameAnswers409() throws Exception {
-    when(service.create(eq(user), any())).thenThrow(new DuplicateNameException("taken"));
+    when(service.create(eq(user), any())).thenThrow(new DuplicateResourceException("taken"));
 
     mvc.perform(createAs("PROJECT_MANAGER", VALID_BODY)).andExpect(status().isConflict());
   }

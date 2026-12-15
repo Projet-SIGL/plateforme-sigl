@@ -1,6 +1,6 @@
 package com.sigl.projets.application;
 
-import com.sigl.projets.domain.DuplicateNameException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.VisibilityLevel;
 import com.sigl.projets.infrastructure.ProjectRepository;
@@ -38,7 +38,7 @@ public class ProjectService {
             request.endDate(),
             request.visibilityLevel());
     if (projects.existsByNameIgnoreCase(project.getName())) {
-      throw new DuplicateNameException("A project with this name already exists");
+      throw new DuplicateResourceException("A project with this name already exists");
     }
     return projects.save(project);
   }
