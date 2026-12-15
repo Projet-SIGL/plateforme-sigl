@@ -94,12 +94,13 @@ describe('ProjectPage', () => {
     expect(screen.getByText(/du 4 janvier 2027 au 30 juin 2027/)).toBeInTheDocument();
 
     const manager = screen.getByRole('region', { name: 'Chef de projet' });
-    expect(within(manager).getByText('pm-001')).toBeInTheDocument();
+    expect(within(manager).getByText('Identifiant du compte : pm-001')).toBeInTheDocument();
 
     const teams = screen.getByRole('region', { name: 'Équipes' });
-    expect(within(teams).getByText('Front · 2 membres')).toBeInTheDocument();
-    expect(within(teams).getByText('ap-001, col-002')).toBeInTheDocument();
-    expect(within(teams).getByText('Back · 1 membre')).toBeInTheDocument();
+    expect(within(teams).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Front2 membres',
+      'Back1 membre',
+    ]);
 
     const milestones = screen.getByRole('region', { name: 'Jalons' });
     const items = within(milestones).getAllByRole('listitem');
@@ -127,6 +128,14 @@ describe('ProjectPage', () => {
 
     expect(await screen.findByText('Vous n’avez pas accès à ce projet.')).toBeInTheDocument();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+
+  it.each([400, 404])('gives the same access message for a %i, which a retry cannot fix', async (status) => {
+    stubGateway(() => new Response(null, { status }));
+
+    renderPage();
+
+    expect(await screen.findByText('Vous n’avez pas accès à ce projet.')).toBeInTheDocument();
   });
 
   it('reports an unavailable service with a different message', async () => {

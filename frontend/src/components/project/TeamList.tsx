@@ -6,8 +6,8 @@ function memberCount(count: number): string {
 }
 
 /**
- * Teams of a project with their members. Members are shown by user account id: the Projets
- * service returns no names, and no user directory endpoint exists yet.
+ * Teams of a project with their member count. The Projets service only returns user account
+ * ids, which mean nothing to a reader, so members are listed once a user lookup exists.
  */
 export function TeamList({ teams }: { teams: Team[] }) {
   if (teams.length === 0) {
@@ -16,11 +16,8 @@ export function TeamList({ teams }: { teams: Team[] }) {
   return (
     <List disablePadding>
       {teams.map((team) => (
-        <ListItem key={team.id} disableGutters alignItems="flex-start">
-          <ListItemText
-            primary={`${team.name} · ${memberCount(team.memberIds.length)}`}
-            secondary={team.memberIds.join(', ') || undefined}
-          />
+        <ListItem key={team.id} disableGutters>
+          <ListItemText primary={team.name} secondary={memberCount(team.memberIds.length)} />
         </ListItem>
       ))}
     </List>

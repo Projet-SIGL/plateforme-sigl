@@ -1,5 +1,5 @@
 import { Alert, CircularProgress, Container, Paper, Stack, Typography } from '@mui/material';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { MilestoneList } from '../components/project/MilestoneList';
 import { ProjectStatusChip } from '../components/project/ProjectStatusChip';
 import { TeamList } from '../components/project/TeamList';
@@ -15,9 +15,10 @@ interface ProjectPageProps {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
   return (
-    <Paper component="section" variant="outlined" sx={{ p: 3 }} aria-label={title}>
-      <Typography variant="h6" component="h2" gutterBottom>
+    <Paper component="section" variant="outlined" sx={{ p: 3 }} aria-labelledby={headingId}>
+      <Typography id={headingId} variant="h6" component="h2" gutterBottom>
         {title}
       </Typography>
       {children}
@@ -25,9 +26,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/**
+ * R7 (school only), R8 (hidden project) and an unknown id all answer 403; a malformed id
+ * answers 400. Retrying cannot change any of these, so they share the access message.
+ */
+const NOT_ACCESSIBLE_STATUSES = new Set([400, 403, 404]);
+
 function errorMessage(error: Error): string {
-  // R7 (school only) and R8 (hidden project) both answer 403, and so does an unknown id.
-  if (error instanceof ApiError && error.status === 403) {
+  if (error instanceof ApiError && NOT_ACCESSIBLE_STATUSES.has(error.status)) {
     return 'Vous n’avez pas accès à ce projet.';
   }
   return 'Impossible de charger ce projet. Réessayez dans quelques instants.';
@@ -52,7 +58,8 @@ function ProjectContent({ details }: { details: ProjectDetails }) {
       </Stack>
 
       <Section title="Chef de projet">
-        <Typography>{project.projectManagerId}</Typography>
+        {/* Only the account id is known until a user lookup endpoint exists. */}
+        <Typography>Identifiant du compte : {project.projectManagerId}</Typography>
       </Section>
 
       <Section title="Équipes">
