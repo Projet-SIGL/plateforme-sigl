@@ -7,6 +7,6 @@ export function useMyApprentice() {
   const request = useApiClient();
   return useQuery({
     queryKey: ['apprentis', 'moi'],
-    queryFn: () => request<Apprentice>('/api/apprentis/moi'),
+    queryFn: () => request<Apprentice>('/apprentis/moi'),
   });
 }

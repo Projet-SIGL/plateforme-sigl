@@ -4,7 +4,7 @@ import { useApiClient } from './useApiClient';
 
 export function schedulePath(apprenticeId: string, range: DateRange): string {
   const params = new URLSearchParams({ debut: range.from, fin: range.to });
-  return `/api/apprentis/${encodeURIComponent(apprenticeId)}/calendrier?${params.toString()}`;
+  return `/apprentis/${encodeURIComponent(apprenticeId)}/calendrier?${params.toString()}`;
 }
 
 /** Calendar periods of an apprentice that overlap the range; idle until both are known. */
