@@ -10,13 +10,14 @@ import type { Role } from './types/role';
 function authAs(roles: Role[]): AuthState {
   return {
     isInitialized: true,
-    isUnavailable: false,
+    error: null,
     isAuthenticated: true,
     roles,
     userName: 'Demo user',
     login: async () => undefined,
     logout: async () => undefined,
     getAccessToken: async () => 'token-1',
+    handleUnauthorized: () => undefined,
   };
 }
 

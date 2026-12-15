@@ -9,13 +9,14 @@ import { SchedulePage } from './SchedulePage';
 
 const auth: AuthState = {
   isInitialized: true,
-  isUnavailable: false,
+  error: null,
   isAuthenticated: true,
   roles: ['APPRENTICE'],
   userName: 'Demo Apprentice',
   login: async () => undefined,
   logout: async () => undefined,
   getAccessToken: async () => 'token-1',
+  handleUnauthorized: () => undefined,
 };
 
 const ME = { id: 'ap-01', name: 'Alice', schoolId: 'eco-01', masterId: 'ma-01' };
@@ -54,7 +55,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test');
+  vi.stubEnv('VITE_API_BASE_URL', 'http://gateway.test/api');
 });
 
 afterEach(() => {
