@@ -6,7 +6,7 @@
 ' sujet (passerelle : vérification des JWT ; authentification déléguée à Keycloak via OpenID Connect).
 ' Les endpoints des services Réunions et Projets sont des propositions, à valider avec Adam (Partie 2 §4).
 ' Passerelle #119 : R7 appliquée à l'entrée (403 sans rôle autre que SCHOOL sur /api/projets, /api/reunions...).
-' #112 refuse aujourd'hui APPRENTICE sur GET /api/apprentis : la note ci-dessous décrit la cible, à demander à Adam.
+' Dossier de l'apprenti connecté : GET /api/apprentis/moi (Partie 2 §4, décision PPO du 14/12).
 ' Client #122 : jeton rafraîchi avant chaque appel (updateToken(30)) et à son expiration ; pas de rejeu d'un 401.
 
 title Connexion (Keycloak) et consultation de « Mon emploi du temps »
@@ -46,15 +46,21 @@ else Identifiants corrects
   UI -> KC : Échanger le code (+ vérificateur PKCE) contre les jetons
   KC --> UI : Jeton d'accès JWT (identité, rôles) + jeton de rafraîchissement
   UI -> UI : Lire le rôle (APPRENTICE)\net ouvrir /emploi-du-temps
-  UI -> GW : GET /api/apprentis (filtré par rôle)\nAuthorization: Bearer <JWT>
-  GW -> APP : GET /api/apprentis
-  APP --> GW : 200 OK : son propre dossier (apprenticeId)
-  GW --> UI : 200 OK
+  UI -> GW : GET /api/apprentis/moi\nAuthorization: Bearer <JWT>
+  GW -> APP : GET /api/apprentis/moi
+  APP -> APP : Retrouver le dossier par le sub du JWT\n(Employee.userId)
+  alt Aucun dossier pour ce compte
+    APP --> GW : 404 Not Found
+    GW --> UI : 404
+    UI --> AP : « Aucun dossier d'apprenti n'est lié à votre compte »
+  else Dossier trouvé
+    APP --> GW : 200 OK : son dossier (apprenticeId)
+    GW --> UI : 200 OK
+  end
   note right of UI
     Le jeton ne porte que l'identifiant Keycloak (sub).
-    Pour le rôle APPRENTICE, GET /api/apprentis renvoie
-    son seul dossier (liste d'un élément, Partie 2 §6) ;
-    le client en tire l'apprenticeId utilisé ci-dessous.
+    GET /api/apprentis/moi (Partie 2 §4, décision PPO
+    du 14/12) donne l'apprenticeId utilisé ci-dessous.
   end note
 end
 
