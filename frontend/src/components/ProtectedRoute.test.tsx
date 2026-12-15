@@ -7,13 +7,14 @@ import { ProtectedRoute } from './ProtectedRoute';
 function authState(overrides: Partial<AuthState>): AuthState {
   return {
     isInitialized: true,
-    isUnavailable: false,
+    error: null,
     isAuthenticated: true,
     roles: [],
     userName: undefined,
     login: vi.fn(async () => undefined),
     logout: vi.fn(async () => undefined),
     getAccessToken: vi.fn(async () => 'token'),
+    handleUnauthorized: vi.fn(),
     ...overrides,
   };
 }
@@ -48,11 +49,21 @@ describe('ProtectedRoute', () => {
   });
 
   it('explains that authentication is unavailable instead of redirecting to an error page', () => {
-    const auth = authState({ isUnavailable: true, isAuthenticated: false });
+    const auth = authState({ error: 'unavailable', isAuthenticated: false });
 
     renderRoute(auth, ['HR']);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Service d’authentification indisponible');
+    expect(auth.login).not.toHaveBeenCalled();
+  });
+
+  it('stops redirecting when the platform keeps rejecting the session', () => {
+    const auth = authState({ error: 'session-rejected', isAuthenticated: true, roles: ['HR'] });
+
+    renderRoute(auth, ['HR']);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('La plateforme refuse votre session');
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument();
     expect(auth.login).not.toHaveBeenCalled();
   });
 

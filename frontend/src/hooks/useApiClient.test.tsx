@@ -6,13 +6,14 @@ import { useApiClient } from './useApiClient';
 
 const auth: AuthState = {
   isInitialized: true,
-  isUnavailable: false,
+  error: null,
   isAuthenticated: true,
   roles: ['HR'],
   userName: 'Demo HR',
   login: async () => undefined,
   logout: async () => undefined,
   getAccessToken: async () => 'token-1',
+  handleUnauthorized: () => undefined,
 };
 
 function wrapper({ children }: { children: ReactNode }) {
