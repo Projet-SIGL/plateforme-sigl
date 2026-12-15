@@ -9,13 +9,14 @@ import { ProjectPage } from './ProjectPage';
 
 const auth: AuthState = {
   isInitialized: true,
-  isUnavailable: false,
+  error: null,
   isAuthenticated: true,
   roles: ['APPRENTICE'],
   userName: 'Demo Apprentice',
   login: async () => undefined,
   logout: async () => undefined,
   getAccessToken: async () => 'token-1',
+  handleUnauthorized: () => undefined,
 };
 
 const PROJECT_ID = '7f3c2a10-0000-4000-8000-000000000001';
