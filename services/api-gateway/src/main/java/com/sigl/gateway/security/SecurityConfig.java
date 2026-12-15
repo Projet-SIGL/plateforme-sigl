@@ -44,6 +44,13 @@ public class SecurityConfig {
     static final String[] ROLES_WITH_PROJECT_ACCESS = {
             "ADMIN", "HR", "MANAGEMENT", "PROJECT_MANAGER", "APPRENTICE", "MASTER", "COLLABORATOR"};
 
+    /**
+     * Swagger UI and the OpenAPI documents of the services (T05). Public when turned on; when
+     * turned off, {@code ApiDocsDisabledFilter} answers 404 before this chain.
+     */
+    public static final String[] API_DOCS_PATHS = {
+            "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**", "/v3/api-docs/**"};
+
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
@@ -62,6 +69,7 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .pathMatchers(API_DOCS_PATHS).permitAll()
                         // Service-to-service routes (Part 2 §4) are never exposed to the client.
                         .pathMatchers("/internal/**").denyAll()
                         .pathMatchers(PROJECT_CONTENT_PATHS).hasAnyRole(ROLES_WITH_PROJECT_ACCESS)
