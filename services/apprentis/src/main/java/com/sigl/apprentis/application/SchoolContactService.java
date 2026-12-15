@@ -5,6 +5,7 @@ import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.SchoolContact;
 import com.sigl.apprentis.infrastructure.SchoolContactRepository;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,5 +33,14 @@ public class SchoolContactService {
     }
     contact.update(name, email, phone);
     return contacts.save(contact);
+  }
+
+  /** Contacts of a school, for internal callers (Notifications, E04). */
+  @Transactional(readOnly = true)
+  public List<SchoolContact> contactsOf(UUID schoolId) {
+    if (!contacts.schoolExists(schoolId)) {
+      throw new NotFoundException("School not found");
+    }
+    return contacts.findBySchoolIdOrderByNameAsc(schoolId);
   }
 }
