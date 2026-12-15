@@ -4,11 +4,9 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -23,7 +21,6 @@ import org.springframework.security.web.server.authentication.ServerAuthenticati
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
-import reactor.core.publisher.Mono;
 
 /**
  * Entry checks of the platform: every {@code /api/**} call needs a valid Keycloak access token.
@@ -47,13 +44,15 @@ public class SecurityConfig {
     static final String[] ROLES_WITH_PROJECT_ACCESS = {
             "ADMIN", "HR", "MANAGEMENT", "PROJECT_MANAGER", "APPRENTICE", "MASTER", "COLLABORATOR"};
 
-    /** Swagger UI and the OpenAPI documents of the services (T05), public when enabled. */
-    static final String[] API_DOCS_PATHS = {
+    /**
+     * Swagger UI and the OpenAPI documents of the services (T05). Public when turned on; when
+     * turned off, {@code ApiDocsDisabledFilter} answers 404 before this chain.
+     */
+    public static final String[] API_DOCS_PATHS = {
             "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**", "/v3/api-docs/**"};
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(
-            ServerHttpSecurity http, @Value("${sigl.api-docs.enabled:true}") boolean apiDocsEnabled) {
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(new RealmRolesConverter());
 
@@ -70,8 +69,7 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        .pathMatchers(API_DOCS_PATHS).access((authentication, context) ->
-                                Mono.just(new AuthorizationDecision(apiDocsEnabled)))
+                        .pathMatchers(API_DOCS_PATHS).permitAll()
                         // Service-to-service routes (Part 2 §4) are never exposed to the client.
                         .pathMatchers("/internal/**").denyAll()
                         .pathMatchers(PROJECT_CONTENT_PATHS).hasAnyRole(ROLES_WITH_PROJECT_ACCESS)

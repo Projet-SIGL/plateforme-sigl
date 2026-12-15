@@ -17,9 +17,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Production setting {@code SPRINGDOC_ENABLED=false}: no Swagger UI and no service document.
+ * Default setting, used in production ({@code SPRINGDOC_ENABLED} not set): no Swagger UI and no
+ * service document. The paths answer 404, not 401: no token would open them.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "sigl.api-docs.enabled=false")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class ApiDocsDisabledTest {
 
     private static final MockWebServer PROJETS = new MockWebServer();
@@ -47,15 +48,17 @@ class ApiDocsDisabledTest {
     @Test
     void doesNotServeTheSwaggerUi() {
         client.get().uri("/swagger-ui.html").exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus().isNotFound();
         client.get().uri("/webjars/swagger-ui/index.html").exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus().isNotFound();
+        client.get().uri("/v3/api-docs/gateway/swagger-config").exchange()
+                .expectStatus().isNotFound();
     }
 
     @Test
     void doesNotForwardTheOpenApiDocumentOfAService() {
         client.get().uri("/v3/api-docs/projets").exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus().isNotFound();
 
         assertThat(PROJETS.getRequestCount()).isZero();
     }

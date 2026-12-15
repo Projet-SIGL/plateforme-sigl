@@ -98,8 +98,8 @@ springdoc:
 
 sigl:
   api-docs:
-    # Public documentation; set SPRINGDOC_ENABLED=false in production.
-    enabled: ${SPRINGDOC_ENABLED:true}
+    # Off unless turned on (local runs, staging): production stays closed if the variable is missing.
+    enabled: ${SPRINGDOC_ENABLED:false}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/sigl}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:${sigl.security.issuer-uri}/protocol/openid-connect/certs}

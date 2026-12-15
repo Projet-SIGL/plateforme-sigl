@@ -30,7 +30,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /**
  * Runs the whole gateway against a fake JWK endpoint and one fake server per microservice.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "sigl.api-docs.enabled=true")
 class GatewaySecurityTest {
 
     private static final String FRONTEND_ORIGIN = "http://localhost:5173";
