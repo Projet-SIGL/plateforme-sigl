@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -29,10 +30,19 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /**
  * Runs the whole gateway against a fake JWK endpoint and one fake server per microservice.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "sigl.api-docs.enabled=true")
 class GatewaySecurityTest {
 
     private static final String FRONTEND_ORIGIN = "http://localhost:5173";
+
+    private static final String OPENAPI_DOCUMENT = "{\"openapi\":\"3.0.1\",\"paths\":{}}";
+
+    /**
+     * Roles Keycloak adds to every account through the {@code default-roles-sigl} composite,
+     * so real tokens carry them next to the business role.
+     */
+    private static final List<String> KEYCLOAK_DEFAULT_ROLES =
+            List.of("default-roles-sigl", "offline_access", "uma_authorization");
 
     private static final TestTokens TOKENS = new TestTokens();
     private static final MockWebServer KEYCLOAK = new MockWebServer();
@@ -62,6 +72,11 @@ class GatewaySecurityTest {
             service.setDispatcher(new Dispatcher() {
                 @Override
                 public MockResponse dispatch(RecordedRequest request) {
+                    if ("/v3/api-docs".equals(request.getPath())) {
+                        return new MockResponse()
+                                .setHeader(HttpHeaders.CONTENT_TYPE, "application/json")
+                                .setBody(OPENAPI_DOCUMENT);
+                    }
                     return new MockResponse().setResponseCode(200).setBody("ok");
                 }
             });
@@ -111,6 +126,8 @@ class GatewaySecurityTest {
             "/api/notifications, NOTIFICATIONS"
     })
     void routesValidRequestToItsServiceWithTheToken(String path, String service) throws InterruptedException {
+        // Other tests that get a 200 leave their forwarded request in the same fake server.
+        discardRecordedRequests(SERVICES.get(service));
         String token = TOKENS.validToken();
 
         client.get().uri(path)
@@ -189,6 +206,59 @@ class GatewaySecurityTest {
                 .expectStatus().isForbidden();
     }
 
+    @ParameterizedTest(name = "SCHOOL with the Keycloak default roles is refused on {0} (R7)")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToSchoolRoleWithKeycloakDefaultRoles(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL")))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @ParameterizedTest(name = "Keycloak default roles alone are refused on {0}")
+    @CsvSource({
+            "/api/projets/12",
+            "/api/ressources/projets/12/architecture",
+            "/api/reunions",
+            "/api/documents/3"
+    })
+    void refusesProjectContentToKeycloakDefaultRolesOnly(String path) {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(KEYCLOAK_DEFAULT_ROLES))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void keepsProjectAccessForBusinessRoleWithKeycloakDefaultRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("APPRENTICE")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void letsSchoolRoleWithKeycloakDefaultRolesReachTheApprenticeCalendar() {
+        client.get().uri("/api/apprentis/42/calendrier")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void keepsProjectAccessForSchoolContactWithAnotherRoleAndKeycloakDefaultRoles() {
+        client.get().uri("/api/projets/12")
+                .header(HttpHeaders.AUTHORIZATION,
+                        "Bearer " + TOKENS.tokenWithRoles(withDefaultRoles("SCHOOL", "COLLABORATOR")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
     @Test
     void letsSchoolRoleReachTheApprenticeCalendar() {
         client.get().uri("/api/apprentis/42/calendrier")
@@ -256,5 +326,50 @@ class GatewaySecurityTest {
     void exposesHealthWithoutToken() {
         client.get().uri("/actuator/health").exchange()
                 .expectStatus().isOk();
+    }
+
+    @Test
+    void servesTheSwaggerUiWithoutToken() {
+        client.get().uri("/swagger-ui.html").exchange()
+                .expectStatus().is3xxRedirection();
+        client.get().uri("/webjars/swagger-ui/index.html").exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void listsTheDocumentOfEveryServiceInTheSwaggerUi() {
+        client.get().uri("/v3/api-docs/gateway/swagger-config").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.urls.length()").isEqualTo(6)
+                .jsonPath("$.urls[?(@.name == 'projets')].url").isEqualTo("/v3/api-docs/projets");
+    }
+
+    @ParameterizedTest(name = "/v3/api-docs/{0} reaches {1}")
+    @CsvSource({
+            "apprentis, APPRENTIS",
+            "projets, PROJETS",
+            "ressources, RESSOURCES",
+            "reunions-documents, REUNIONS_DOCUMENTS",
+            "appreciations, APPRECIATIONS",
+            "notifications, NOTIFICATIONS"})
+    void routesTheOpenApiDocumentOfEachServiceWithoutToken(String path, String service) {
+        int forwardedBefore = SERVICES.get(service).getRequestCount();
+
+        client.get().uri("/v3/api-docs/" + path).exchange()
+                .expectStatus().isOk()
+                .expectBody().json(OPENAPI_DOCUMENT);
+
+        assertThat(SERVICES.get(service).getRequestCount()).isEqualTo(forwardedBefore + 1);
+    }
+
+    private static void discardRecordedRequests(MockWebServer server) throws InterruptedException {
+        while (server.takeRequest(0, TimeUnit.MILLISECONDS) != null) {
+            // Only empties the queue.
+        }
+    }
+
+    private static List<String> withDefaultRoles(String... businessRoles) {
+        return Stream.concat(Stream.of(businessRoles), KEYCLOAK_DEFAULT_ROLES.stream()).toList();
     }
 }
