@@ -12,7 +12,7 @@ import com.sigl.projets.application.ProjectService.NewProject;
 import com.sigl.projets.application.ProjectService.ProjectDetails;
 import com.sigl.projets.application.ProjectService.ProjectFilter;
 import com.sigl.projets.application.ProjectService.Viewer;
-import com.sigl.projets.domain.DuplicateNameException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.Milestone;
 import com.sigl.projets.domain.InvalidRequestException;
@@ -80,7 +80,7 @@ class ProjectServiceTest {
                     manager,
                     request(
                         "Refonte de l'intranet", LocalDate.of(2030, 4, 1), LocalDate.of(2030, 6, 30))))
-        .isInstanceOf(DuplicateNameException.class);
+        .isInstanceOf(DuplicateResourceException.class);
     verify(projects, never()).save(any());
   }
 

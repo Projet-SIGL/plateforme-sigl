@@ -1,6 +1,6 @@
 package com.sigl.projets.api;
 
-import com.sigl.projets.domain.DuplicateNameException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.InvalidRequestException;
@@ -31,8 +31,8 @@ class ApiExceptionHandler {
     return problem;
   }
 
-  @ExceptionHandler(DuplicateNameException.class)
-  ProblemDetail duplicate(DuplicateNameException e) {
+  @ExceptionHandler(DuplicateResourceException.class)
+  ProblemDetail duplicate(DuplicateResourceException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
   }
 

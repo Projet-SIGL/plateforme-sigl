@@ -6,6 +6,7 @@ import com.sigl.projets.domain.Team;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/projets/{projectId}/equipes")
 class TeamController {
 
-  record CreateTeamRequest(@NotBlank String name) {}
+  record CreateTeamRequest(@NotBlank @Size(max = 100) String name) {}
 
   record MembersRequest(@NotNull Set<UUID> members) {}
 
