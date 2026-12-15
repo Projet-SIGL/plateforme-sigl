@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.sigl.projets.application.TeamService.Actor;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.NotFoundException;
 import com.sigl.projets.domain.Project;
@@ -68,7 +69,7 @@ class TeamServiceTest {
     when(teams.existsByProjectIdAndName(project.getId(), "QA")).thenReturn(true);
 
     assertThatThrownBy(() -> service.create(new Actor(manager, false), project.getId(), "QA"))
-        .isInstanceOf(InvalidRequestException.class);
+        .isInstanceOf(DuplicateResourceException.class);
   }
 
   @Test

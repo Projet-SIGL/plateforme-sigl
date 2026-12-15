@@ -1,5 +1,6 @@
 package com.sigl.projets.application;
 
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.InvalidRequestException;
@@ -32,7 +33,7 @@ public class TeamService {
     Project project = editableProject(actor, projectId);
     String clean = name == null ? "" : name.trim();
     if (teams.existsByProjectIdAndName(project.getId(), clean)) {
-      throw new InvalidRequestException("A team with this name already exists in the project");
+      throw new DuplicateResourceException("A team with this name already exists in the project");
     }
     return teams.save(new Team(project.getId(), clean));
   }
