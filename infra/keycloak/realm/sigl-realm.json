@@ -83,8 +83,11 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true
+      "fullScopeAllowed": false
     }
+  ],
+  "scopeMappings": [
+    { "client": "sigl-notifications", "roles": ["INTERNAL_SERVICE"] }
   ],
   "users": [
     {
