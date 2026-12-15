@@ -11,6 +11,7 @@ import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,6 +23,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** Starts the whole service against real MongoDB and RabbitMQ (images from Part 5). */
 @SpringBootTest
 @AutoConfigureMockMvc
+// The containers stop with this class: a cached context would keep reconnecting to them.
+@DirtiesContext
 @Testcontainers
 class NotificationsApplicationTest {
 
