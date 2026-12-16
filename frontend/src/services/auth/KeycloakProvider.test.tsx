@@ -126,6 +126,17 @@ describe('KeycloakProvider', () => {
 
     expect(fake.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin });
   });
+
+  it('forgets the last forced login on logout, so the next login is not taken for a loop', async () => {
+    const { client } = createFakeKeycloak({ authenticated: true });
+    window.sessionStorage.setItem('sigl.auth.forcedLoginAt', String(Date.now()));
+    renderProvider(client);
+    await screen.findByText('ready:true');
+
+    await latestAuth().logout();
+
+    expect(window.sessionStorage.getItem('sigl.auth.forcedLoginAt')).toBeNull();
+  });
 });
 
 describe('useAuth', () => {
@@ -183,5 +194,18 @@ describe('KeycloakProvider on a 401 from the gateway', () => {
 
     expect(await screen.findByText('session-rejected')).toBeInTheDocument();
     expect(fake.login).not.toHaveBeenCalled();
+  });
+
+  it('keeps the same handler across session changes, since the query client is created with the first one', async () => {
+    const { client } = createFakeKeycloak({ authenticated: true, roles: ['HR'] });
+    renderProvider(client);
+    await screen.findByText('ready:true');
+    const firstHandler = onAuthRender.mock.calls[0][0].handleUnauthorized;
+    window.sessionStorage.setItem('sigl.auth.forcedLoginAt', String(Date.now()));
+
+    act(() => latestAuth().handleUnauthorized());
+    await screen.findByText('session-rejected');
+
+    expect(latestAuth().handleUnauthorized).toBe(firstHandler);
   });
 });

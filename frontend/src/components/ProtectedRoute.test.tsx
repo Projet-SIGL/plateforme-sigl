@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../services/auth/AuthContext';
 import type { Role } from '../types/role';
@@ -65,6 +65,21 @@ describe('ProtectedRoute', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('La plateforme refuse votre session');
     expect(screen.queryByText('Protected page')).not.toBeInTheDocument();
     expect(auth.login).not.toHaveBeenCalled();
+  });
+
+  it('lets a user whose session is rejected log out', () => {
+    const auth = authState({ error: 'session-rejected', isAuthenticated: true, roles: ['HR'] });
+
+    renderRoute(auth, ['HR']);
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no logout while Keycloak is unavailable', () => {
+    renderRoute(authState({ error: 'unavailable', isAuthenticated: false }), ['HR']);
+
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).not.toBeInTheDocument();
   });
 
   it('shows the page to a user holding an allowed role', () => {
