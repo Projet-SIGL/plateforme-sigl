@@ -136,7 +136,7 @@ alt N'est pas le maître attitré de l'apprenti (R6)
   PRJ --> GW : 403 Forbidden
   GW --> UI : 403
   UI --> MA : « Action non autorisée »
-else Validation alors que les dates ou le taux total (R1)\nne sont plus respectés (contrôle atomique)
+else Validation alors que le projet est Suspendu, Clôturé ou Archivé,\nou que les dates ou le taux total (R1) ne sont plus respectés\n(contrôle atomique)
   PRJ --> GW : 409 Conflict
   GW --> UI : 409
   UI --> MA : « Affectation impossible à valider » :\nelle reste « Proposée »
