@@ -1,4 +1,4 @@
-import { Alert, Box, CircularProgress, Container } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Container } from '@mui/material';
 import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import type { AuthError } from '../services/auth/AuthContext';
@@ -26,7 +26,7 @@ interface ProtectedRouteProps {
  * allowed role. This only shapes the interface: the gateway and each service check rights again.
  */
 export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) {
-  const { isInitialized, isAuthenticated, error, roles, login } = useAuth();
+  const { isInitialized, isAuthenticated, error, roles, login, logout } = useAuth();
   const mustLogIn = isInitialized && error === null && !isAuthenticated;
 
   useEffect(() => {
@@ -39,7 +39,20 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
   if (error) {
     return (
       <Container maxWidth="sm" sx={{ py: 4 }}>
-        <Alert severity="error">{ERROR_MESSAGES[error]}</Alert>
+        <Alert
+          severity="error"
+          action={
+            // Keycloak answers, but the platform rejects its tokens: logging out lets the user
+            // try another account. When Keycloak itself is down, logging out cannot work.
+            error === 'session-rejected' ? (
+              <Button color="inherit" size="small" onClick={() => void logout()}>
+                Se déconnecter
+              </Button>
+            ) : undefined
+          }
+        >
+          {ERROR_MESSAGES[error]}
+        </Alert>
       </Container>
     );
   }

@@ -21,6 +21,8 @@ export function AppProviders({ keycloak, children }: AppProvidersProps) {
 /** Created inside the auth context so that a 401 goes through `handleUnauthorized` (loop guard). */
 function AuthenticatedQueryClientProvider({ children }: { children: ReactNode }) {
   const { handleUnauthorized } = useAuth();
+  // Created once with the first callback: KeycloakProvider keeps `handleUnauthorized` stable,
+  // and its tests check it (a ref here is rejected by the react-hooks/refs lint rule).
   const [queryClient] = useState(() => createQueryClient(handleUnauthorized));
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

@@ -43,7 +43,9 @@ note right of APR
   « Proposée » ne prouve pas l'encadrement (RT-28).
   Une fin anticipée (PATCH /fin) ne publie
   pas d'événement : Appréciations s'en tient
-  aux dates de AffectationDécidée (D05).
+  aux dates de AffectationDécidée (D05). La période
+  après une fin anticipée reste donc couverte tant
+  qu'aucun événement de fin n'existe.
 end note
 
 alt R3 non respectée

@@ -2,7 +2,7 @@ import type Keycloak from 'keycloak-js';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isRole, type Role } from '../../types/role';
 import { AuthContext, type AuthError, type AuthState } from './AuthContext';
-import { recordForcedLogin, wasLoginForcedRecently } from './forcedLoginGuard';
+import { clearForcedLogin, recordForcedLogin, wasLoginForcedRecently } from './forcedLoginGuard';
 import { MIN_TOKEN_VALIDITY_SECONDS, startKeycloakSession } from './keycloakSession';
 import { SessionExpiredError } from './SessionExpiredError';
 
@@ -64,7 +64,10 @@ export function KeycloakProvider({ client, children }: KeycloakProviderProps) {
   }, [client, markUnavailable]);
 
   const login = useCallback(() => client.login().catch(markUnavailable), [client, markUnavailable]);
-  const logout = useCallback(() => client.logout({ redirectUri: window.location.origin }), [client]);
+  const logout = useCallback(() => {
+    clearForcedLogin();
+    return client.logout({ redirectUri: window.location.origin });
+  }, [client]);
 
   const getAccessToken = useCallback(async () => {
     try {

@@ -1,0 +1,109 @@
+import { Alert, CircularProgress, Container, Paper, Stack, Typography } from '@mui/material';
+import { useId, type ReactNode } from 'react';
+import { MilestoneList } from '../components/project/MilestoneList';
+import { ProjectStatusChip } from '../components/project/ProjectStatusChip';
+import { TeamList } from '../components/project/TeamList';
+import { VisibilityBadge } from '../components/project/VisibilityBadge';
+import { formatLocalDate } from '../components/project/formatLocalDate';
+import { useProjectDetails } from '../hooks/useProjectDetails';
+import { ApiError } from '../services/api/apiClient';
+import type { ProjectDetails } from '../types/project';
+
+interface ProjectPageProps {
+  /** Project id, read from the route parameter (`/projets/:id`) by whoever mounts the page. */
+  projectId: string;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <Paper component="section" variant="outlined" sx={{ p: 3 }} aria-labelledby={headingId}>
+      <Typography id={headingId} variant="h6" component="h2" gutterBottom>
+        {title}
+      </Typography>
+      {children}
+    </Paper>
+  );
+}
+
+/**
+ * R7 (school only), R8 (hidden project) and an unknown id all answer 403; a malformed id
+ * answers 400. Retrying cannot change any of these, so they share the access message.
+ */
+const NOT_ACCESSIBLE_STATUSES = new Set([400, 403, 404]);
+
+function errorMessage(error: Error): string {
+  if (error instanceof ApiError && NOT_ACCESSIBLE_STATUSES.has(error.status)) {
+    return 'Vous n’avez pas accès à ce projet.';
+  }
+  return 'Impossible de charger ce projet. Réessayez dans quelques instants.';
+}
+
+function ProjectContent({ details }: { details: ProjectDetails }) {
+  const { project, teams, milestones } = details;
+  return (
+    <Stack spacing={3}>
+      <Stack spacing={1}>
+        <Typography variant="h4" component="h1">
+          {project.name}
+        </Typography>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          <VisibilityBadge level={project.visibilityLevel} />
+          <ProjectStatusChip status={project.status} />
+        </Stack>
+        <Typography color="text.secondary">
+          Client : {project.client} · du {formatLocalDate(project.startDate)} au {formatLocalDate(project.endDate)}
+        </Typography>
+        <Typography sx={{ whiteSpace: 'pre-line' }}>{project.description}</Typography>
+      </Stack>
+
+      <Section title="Chef de projet">
+        {/* Only the account id is known until a user lookup endpoint exists. */}
+        <Typography>Identifiant du compte : {project.projectManagerId}</Typography>
+      </Section>
+
+      <Section title="Équipes">
+        <TeamList teams={teams} />
+      </Section>
+
+      <Section title="Jalons">
+        <MilestoneList milestones={milestones} />
+      </Section>
+    </Stack>
+  );
+}
+
+/**
+ * Project page (story P04): header, project manager, teams and milestones from the Projets
+ * service. The page takes the project id as a prop so that the router can mount it on
+ * `/projets/:id` without the page depending on React Router.
+ */
+export function ProjectPage({ projectId }: ProjectPageProps) {
+  const { data, error, isPending } = useProjectDetails(projectId);
+
+  let content: ReactNode;
+  if (isPending) {
+    content = (
+      <Stack sx={{ alignItems: 'center', py: 6 }}>
+        <CircularProgress aria-label="Chargement du projet" />
+      </Stack>
+    );
+  } else if (error) {
+    content = (
+      <>
+        <Typography variant="h4" component="h1" gutterBottom>
+          Projet
+        </Typography>
+        <Alert severity="error">{errorMessage(error)}</Alert>
+      </>
+    );
+  } else {
+    content = <ProjectContent details={data} />;
+  }
+
+  return (
+    <Container component="main" maxWidth="lg" sx={{ py: 4 }}>
+      {content}
+    </Container>
+  );
+}
