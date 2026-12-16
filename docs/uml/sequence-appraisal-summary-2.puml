@@ -45,7 +45,11 @@ alt N'est pas le maître de l'apprenti
   APR --> GW : 403 Forbidden
   GW --> UI : 403
   UI --> MA : « Action non autorisée »
-else Maître de l'apprenti, demande de correction
+else Demande de correction alors que la fiche est déjà validée
+  APR --> GW : 409 Conflict
+  GW --> UI : 409
+  UI --> MA : « Fiche déjà validée : les appréciations\nsont figées (D02) »
+else Maître de l'apprenti, demande de correction sur une fiche non validée
   note right of UI
     Pas d'état « refusée » pour la fiche : après
     la correction, le RH régénère la fiche.
