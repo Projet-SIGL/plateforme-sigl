@@ -27,3 +27,15 @@ export function recordForcedLogin(now: number = Date.now()): void {
     // Same as above: nothing to record.
   }
 }
+
+/**
+ * Called on an explicit logout. The next login needs the user's credentials, so it cannot loop
+ * silently, and a 401 after it deserves a new login rather than the "session rejected" error.
+ */
+export function clearForcedLogin(): void {
+  try {
+    window.sessionStorage.removeItem(FORCED_LOGIN_KEY);
+  } catch {
+    // Storage blocked: nothing was recorded.
+  }
+}
