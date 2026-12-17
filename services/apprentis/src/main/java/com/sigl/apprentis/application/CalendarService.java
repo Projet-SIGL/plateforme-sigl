@@ -1,6 +1,9 @@
 package com.sigl.apprentis.application;
 
+import com.sigl.apprentis.application.ApprenticeService.Viewer;
+import com.sigl.apprentis.domain.Apprentice;
 import com.sigl.apprentis.domain.CalendarPeriod;
+import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.PeriodType;
@@ -26,9 +29,17 @@ public class CalendarService {
     this.apprentices = apprentices;
   }
 
+  /** A school contact only reads the calendar of an apprentice of their own school. */
   @Transactional(readOnly = true)
-  public List<CalendarPeriod> list(UUID apprenticeId) {
-    requireApprentice(apprenticeId);
+  public List<CalendarPeriod> list(Viewer viewer, UUID apprenticeId) {
+    Apprentice apprentice =
+        apprentices
+            .findById(apprenticeId)
+            .orElseThrow(() -> new NotFoundException("Apprentice not found"));
+    if (viewer.school()
+        && (viewer.schoolId() == null || !viewer.schoolId().equals(apprentice.getSchoolId()))) {
+      throw new ForbiddenActionException("A school contact only sees its own apprentices");
+    }
     return periods.findByApprenticeIdOrderByStartDate(apprenticeId);
   }
 

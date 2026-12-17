@@ -1,0 +1,186 @@
+@startuml activity-project-lifecycle
+' Partie 1 §4 - Diagramme d'activités : cycle de vie d'un projet (de la création à l'archivage)
+' Brouillon v0.2. Sources : figure « Le cycle de vie d'un projet sur la plate-forme » (sujet, p. 12),
+' glossaire (états d'un Projet : Brouillon, En cours, Suspendu, Clôturé, Archivé),
+' user stories C01-C05, C14, M02, M04, M05, R08, R09, CU du responsable RH (transmission de la fiche),
+' tableau d'API (Partie 2 §4 : POST /api/syntheses, PATCH /api/projets/{id}/etat), décision D05
+' et décisions du PPO sur #8 et #16 (démarrage, suspension, clôture, réouverture, correction de la fiche).
+' Les objets « Projet [état] » doivent rester identiques au diagramme d'états d'Adam (Partie 1 §5).
+
+title Cycle de vie d'un projet (de la création à l'archivage)
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #444444
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ArrowColor #444444
+skinparam SwimlaneTitleFontStyle bold
+skinparam NoteBackgroundColor #FFFBE6
+
+|#FFFFFF|Responsable RH / Entreprise|
+|#F4F8FC|Chef de projet|
+|#F4FCF6|Apprenti|
+|#F8F4FC|Maître d'apprentissage|
+|#FCF8F4|École|
+
+' ===================== 1. Enregistrement =====================
+|Responsable RH / Entreprise|
+start
+:<<enregistrement>>\nEnregistrer l'apprenti, son école,\nles contacts de l'école et son maître ;\nimporter le calendrier d'alternance;
+
+fork
+  |Apprenti|
+  :Compléter son profil, consulter\n« Mon emploi du temps »;
+fork again
+  |Maître d'apprentissage|
+  :Prendre connaissance\nde la fiche de l'apprenti;
+fork again
+  |École|
+  :<<notification>>\nRecevoir les coordonnées\nde l'entreprise et du maître;
+end fork
+
+' ===================== 2. Lancement du projet =====================
+|Chef de projet|
+:<<fiche projet>>\nCréer le projet (nom, description,\nclient, dates de début et de fin);
+#E8F0FE:**Projet** [Brouillon];
+
+fork
+  :Créer les équipes\net leurs membres;
+fork again
+  :Définir les jalons;
+fork again
+  :Décrire l'architecture\net les ressources;
+fork again
+  :Lier les dépôts GitHub;
+fork again
+  :Fixer le niveau de visibilité;
+end fork
+
+:Démarrer le projet\n(action manuelle, pas de passage\nautomatique à la date de début);
+#E8F0FE:**Projet** [En cours];
+
+repeat
+  |Chef de projet|
+  :<<affectation>>\nPositionner l'apprenti (rôle, taux, période)\n(voir « Processus d'affectation d'un apprenti »);
+  |Apprenti|
+  :Recevoir la notification et consulter le projet\n(conflits de calendrier signalés);
+  |Maître d'apprentissage|
+  if (Affectation cohérente avec\nles objectifs de formation ?) then (oui)
+    :Valider l'affectation;
+  else (non)
+    :Refuser l'affectation;
+  endif
+repeat while (Affectation refusée ?) is (oui : le chef de projet\nrevoit le positionnement) not (non)
+
+' ===================== 3. Réalisation (sprints) =====================
+repeat
+  fork
+    |Chef de projet|
+    :<<réunion>>\nPlanifier les réunions (créneaux communs) ;\nsuivre les tâches et les jalons;
+  fork again
+    |Apprenti|
+    :Réaliser les tâches (issues GitHub),\ndéposer les documents,\nparticiper aux réunions;
+    :<<compte rendu>>\nRédiger le compte rendu de réunion;
+  fork again
+    |Maître d'apprentissage|
+    :Suivre l'avancement\net consulter les documents;
+    :<<appréciation>>\nCompléter l'appréciation de la période\n(fin de chaque période, M04);
+  fork again
+    |Responsable RH / Entreprise|
+    :Suivre le tableau de bord\ndes affectations et des alertes;
+  end fork
+
+  |Chef de projet|
+  if (Suspension nécessaire ?) then (oui)
+    :Suspendre le projet\n(motif obligatoire ; l'ADMIN\npeut le faire en remplacement);
+    #E8F0FE:**Projet** [Suspendu];
+    :Attendre la décision de reprise\n(aucun travail sur le projet,\naucune nouvelle affectation : 409);
+    :Reprendre le projet\n(chef de projet, ou ADMIN\nen remplacement);
+    #E8F0FE:**Projet** [En cours];
+  else (non)
+  endif
+repeat while (Travaux du projet terminés ?) is (non) not (oui)
+
+' ===================== 4. Clôture et appréciation =====================
+fork
+  |Chef de projet|
+  :<<appréciation>>\nSaisir l'appréciation de l'apprenti\n(grille de compétences, R3);
+fork again
+  |Maître d'apprentissage|
+  :<<appréciation>>\nCompléter l'appréciation\nde la dernière période;
+end fork
+
+|Responsable RH / Entreprise|
+:<<fiche de synthèse>>\nGénérer la fiche de synthèse\n(POST /api/syntheses);
+
+repeat
+  |Responsable RH / Entreprise|
+  #E8F0FE:**Fiche de synthèse** [Générée];
+  |Maître d'apprentissage|
+  if (Appréciations correctes ?) then (oui)
+    :Valider la fiche de synthèse\n(les appréciations regroupées\npassent à VALIDATED);
+    #E8F0FE:**Fiche de synthèse** [Validée];
+  else (non)
+    :Demander une correction de\nl'appréciation concernée\n(Soumise → Brouillon);
+    |Chef de projet|
+    :Corriger et soumettre à nouveau\nl'appréciation (ou le maître,\ns'il en est l'auteur);
+    |Responsable RH / Entreprise|
+    :Régénérer la fiche de synthèse;
+  endif
+repeat while (Correction demandée ?) is (oui) not (non)
+
+fork
+  |Apprenti|
+  :Consulter la fiche de synthèse\n(lecture refusée avant la validation);
+fork again
+  |Responsable RH / Entreprise|
+  :Transmettre la fiche de synthèse à l'école;
+  #E8F0FE:**Fiche de synthèse** [Transmise];
+end fork
+
+fork
+  |École|
+  :Consulter la fiche de synthèse\n(seulement une fois transmise,\nsans accès aux projets);
+fork again
+  |Chef de projet|
+  :Clôturer le projet;
+  #E8F0FE:**Projet** [Clôturé];
+  note right
+    Seul l'ADMIN peut rouvrir
+    un projet clôturé, avec un motif
+    (retour à En cours).
+  end note
+  :Archiver le projet\net figer son historique;
+  #E8F0FE:**Projet** [Archivé];
+end fork
+
+stop
+
+floating note left
+  Les appréciations sont saisies à la fin de chaque
+  période d'alternance (R3, M04), pas seulement
+  à la clôture du projet.
+end note
+
+floating note right
+  Décisions du PPO (D05 : ce diagramme et le
+  diagramme d'états font référence) :
+  1. Brouillon → En cours : le chef de projet
+     démarre le projet à la main.
+  2. Suspendre (motif obligatoire) et reprendre :
+     le chef de projet ; l'ADMIN peut le remplacer.
+  3. Clôturer et archiver : le chef de projet (C14).
+     Rouvrir un projet clôturé : ADMIN seul, avec
+     un motif. Un projet archivé ne se rouvre pas.
+  4. Positionner un apprenti sur un projet Suspendu,
+     Clôturé ou Archivé est refusé (409).
+  5. La fiche de synthèse n'a pas d'état « refusée » :
+     Générée → Validée → Transmise (validatedByMaster,
+     sentToSchool). Le maître demande une correction
+     de l'appréciation concernée (Soumise → Brouillon),
+     puis le RH régénère la fiche.
+end note
+
+@enduml
