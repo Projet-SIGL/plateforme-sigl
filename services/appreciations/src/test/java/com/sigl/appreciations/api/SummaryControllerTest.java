@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sigl.appreciations.application.SummaryService;
 import com.sigl.appreciations.domain.AppraisalSummary;
+import com.sigl.appreciations.domain.ForbiddenActionException;
 import com.sigl.appreciations.domain.IllegalTransitionException;
 import java.util.Set;
 import java.util.UUID;
@@ -97,5 +98,37 @@ class SummaryControllerTest {
 
     mvc.perform(post("/api/syntheses/" + UUID.randomUUID() + "/transmission").with(as("HR")))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void onlyAMasterValidates() throws Exception {
+    for (String role : new String[] {"HR", "ADMIN", "SCHOOL", "APPRENTICE"}) {
+      mvc.perform(post("/api/syntheses/" + UUID.randomUUID() + "/validation").with(as(role)))
+          .andExpect(status().isForbidden());
+    }
+  }
+
+  @Test
+  void aMasterValidates() throws Exception {
+    when(service.validate(any(), any())).thenReturn(summary());
+
+    mvc.perform(post("/api/syntheses/" + UUID.randomUUID() + "/validation").with(as("MASTER")))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void validationByTheWrongMasterIs403() throws Exception {
+    when(service.validate(any(), any())).thenThrow(new ForbiddenActionException("not yours"));
+
+    mvc.perform(post("/api/syntheses/" + UUID.randomUUID() + "/validation").with(as("MASTER")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void validatingTwiceIs409() throws Exception {
+    when(service.validate(any(), any())).thenThrow(new IllegalTransitionException("done"));
+
+    mvc.perform(post("/api/syntheses/" + UUID.randomUUID() + "/validation").with(as("MASTER")))
+        .andExpect(status().isConflict());
   }
 }

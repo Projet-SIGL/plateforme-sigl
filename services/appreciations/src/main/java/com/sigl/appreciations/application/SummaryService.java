@@ -59,6 +59,16 @@ public class SummaryService {
     return summary;
   }
 
+  /** Master validation: the summary is flagged and its appraisals become VALIDATED (D02). */
+  @Transactional
+  public AppraisalSummary validate(UUID masterId, UUID summaryId) {
+    AppraisalSummary summary =
+        summaries.findById(summaryId).orElseThrow(() -> new NotFoundException("Summary not found"));
+    summary.validate(masterId, references.referencesOf(summary.getApprenticeId()).masterId());
+    appraisals.findAllById(summary.getAppraisalIds()).forEach(Appraisal::validate);
+    return summary;
+  }
+
   @Transactional
   public AppraisalSummary transmit(UUID summaryId) {
     AppraisalSummary summary =

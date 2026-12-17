@@ -91,6 +91,23 @@ public class Appraisal {
     status = AppraisalStatus.SUBMITTED;
   }
 
+  /** SUBMITTED to VALIDATED, when the master validates the summary built from it. */
+  public void validate() {
+    if (status != AppraisalStatus.SUBMITTED) {
+      throw new IllegalTransitionException("Cannot validate an appraisal in state " + status);
+    }
+    status = AppraisalStatus.VALIDATED;
+  }
+
+  /** SUBMITTED back to DRAFT: the master asks the author for a correction (no "refused" state). */
+  public void requestCorrection() {
+    if (status != AppraisalStatus.SUBMITTED) {
+      throw new IllegalTransitionException(
+          "A correction can only be requested on a SUBMITTED appraisal, not " + status);
+    }
+    status = AppraisalStatus.DRAFT;
+  }
+
   public UUID getId() {
     return id;
   }

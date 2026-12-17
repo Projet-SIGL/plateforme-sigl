@@ -22,9 +22,14 @@ public class AppraisalService {
   private final AppraisalRepository appraisals;
   private final CriterionRepository criteria;
   private final SupervisionPort supervision;
+  private final ApprenticeReferencePort references;
 
   public AppraisalService(
-      AppraisalRepository appraisals, CriterionRepository criteria, SupervisionPort supervision) {
+      AppraisalRepository appraisals,
+      CriterionRepository criteria,
+      SupervisionPort supervision,
+      ApprenticeReferencePort references) {
+    this.references = references;
     this.appraisals = appraisals;
     this.criteria = criteria;
     this.supervision = supervision;
@@ -58,6 +63,20 @@ public class AppraisalService {
         criteria.findByActiveTrue().stream()
             .collect(Collectors.toMap(Criterion::getId, Function.identity()));
     appraisal.submit(actorId, required);
+    return appraisal;
+  }
+
+  /** The assigned master sends a SUBMITTED appraisal back to its author as a DRAFT. */
+  @Transactional
+  public Appraisal requestCorrection(UUID masterId, UUID appraisalId) {
+    Appraisal appraisal =
+        appraisals
+            .findById(appraisalId)
+            .orElseThrow(() -> new NotFoundException("Appraisal not found"));
+    if (!masterId.equals(references.referencesOf(appraisal.getApprenticeId()).masterId())) {
+      throw new ForbiddenActionException("Only the master assigned to the apprentice can do this");
+    }
+    appraisal.requestCorrection();
     return appraisal;
   }
 

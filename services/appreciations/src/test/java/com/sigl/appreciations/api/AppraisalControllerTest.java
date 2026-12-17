@@ -101,4 +101,37 @@ class AppraisalControllerTest {
     mvc.perform(post("/api/appreciations/" + UUID.randomUUID() + "/soumission").with(as("MASTER")))
         .andExpect(status().isConflict());
   }
+
+  @Test
+  void aMasterRequestsACorrection() throws Exception {
+    when(service.requestCorrection(any(), any()))
+        .thenReturn(Appraisal.draft(UUID.randomUUID(), UUID.randomUUID(), author, "2030-S1"));
+
+    mvc.perform(post("/api/appreciations/" + UUID.randomUUID() + "/correction").with(as("MASTER")))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void onlyAMasterRequestsACorrection() throws Exception {
+    for (String role : new String[] {"HR", "ADMIN", "PROJECT_MANAGER", "APPRENTICE"}) {
+      mvc.perform(post("/api/appreciations/" + UUID.randomUUID() + "/correction").with(as(role)))
+          .andExpect(status().isForbidden());
+    }
+  }
+
+  @Test
+  void aCorrectionOnANonSubmittedAppraisalIs409() throws Exception {
+    when(service.requestCorrection(any(), any())).thenThrow(new IllegalTransitionException("no"));
+
+    mvc.perform(post("/api/appreciations/" + UUID.randomUUID() + "/correction").with(as("MASTER")))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void aCorrectionByTheWrongMasterIs403() throws Exception {
+    when(service.requestCorrection(any(), any())).thenThrow(new ForbiddenActionException("no"));
+
+    mvc.perform(post("/api/appreciations/" + UUID.randomUUID() + "/correction").with(as("MASTER")))
+        .andExpect(status().isForbidden());
+  }
 }

@@ -56,6 +56,12 @@ class SummaryController {
         service.generate(UUID.fromString(jwt.getSubject()), request.apprenticeId(), request.period()));
   }
 
+  @PostMapping("/{id}/validation")
+  @PreAuthorize("hasRole('MASTER')")
+  SummaryResponse validate(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    return SummaryResponse.of(service.validate(UUID.fromString(jwt.getSubject()), id));
+  }
+
   @PostMapping("/{id}/transmission")
   @PreAuthorize("hasRole('HR')")
   SummaryResponse transmit(@PathVariable UUID id) {

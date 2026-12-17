@@ -13,6 +13,7 @@ import com.sigl.appreciations.domain.Appraisal;
 import com.sigl.appreciations.domain.AppraisalStatus;
 import com.sigl.appreciations.domain.AppraisalSummary;
 import com.sigl.appreciations.domain.Criterion;
+import com.sigl.appreciations.domain.ForbiddenActionException;
 import com.sigl.appreciations.domain.IllegalTransitionException;
 import com.sigl.appreciations.domain.NotFoundException;
 import com.sigl.appreciations.infrastructure.AppraisalRepository;
@@ -120,9 +121,12 @@ class SummaryServiceTest {
   }
 
   private AppraisalSummary stored(boolean validated) throws Exception {
+    return stored(validated, Set.of(UUID.randomUUID()));
+  }
+
+  private AppraisalSummary stored(boolean validated, Set<UUID> appraisalIds) throws Exception {
     AppraisalSummary summary =
-        AppraisalSummary.generate(
-            apprentice, "2030-S1", hr, Set.of(UUID.randomUUID()), new byte[] {1});
+        AppraisalSummary.generate(apprentice, "2030-S1", hr, appraisalIds, new byte[] {1});
     if (validated) {
       Field field = AppraisalSummary.class.getDeclaredField("validatedByMaster");
       field.setAccessible(true);
@@ -158,5 +162,34 @@ class SummaryServiceTest {
     when(summaries.findById(id)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.transmit(id)).isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void masterValidationCascadesToTheAppraisals() throws Exception {
+    Appraisal appraisal = submittedAppraisal();
+    AppraisalSummary summary = stored(false, Set.of(appraisal.getId()));
+    when(appraisals.findAllById(summary.getAppraisalIds())).thenReturn(List.of(appraisal));
+
+    service.validate(master, summary.getId());
+
+    assertThat(summary.isValidatedByMaster()).isTrue();
+    assertThat(appraisal.getStatus()).isEqualTo(AppraisalStatus.VALIDATED);
+  }
+
+  @Test
+  void anotherMasterCannotValidate() throws Exception {
+    AppraisalSummary summary = stored(false);
+
+    assertThatThrownBy(() -> service.validate(UUID.randomUUID(), summary.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+    assertThat(summary.isValidatedByMaster()).isFalse();
+  }
+
+  @Test
+  void validatingTwiceIsAConflict() throws Exception {
+    AppraisalSummary summary = stored(true);
+
+    assertThatThrownBy(() -> service.validate(master, summary.getId()))
+        .isInstanceOf(IllegalTransitionException.class);
   }
 }
