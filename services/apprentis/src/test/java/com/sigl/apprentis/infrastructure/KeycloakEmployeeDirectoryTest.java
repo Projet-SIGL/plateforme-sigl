@@ -11,6 +11,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.sigl.apprentis.domain.EmployeeName;
 import com.sigl.apprentis.domain.ServiceUnavailableException;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,41 @@ class KeycloakEmployeeDirectoryTest {
         .andRespond(withStatus(HttpStatus.FORBIDDEN));
 
     assertThatThrownBy(() -> directory.findByUserId(USER_ID))
+        .isInstanceOf(ServiceUnavailableException.class);
+  }
+
+  @Test
+  void readsTheEffectiveRealmRoles() {
+    server
+        .expect(requestTo(USERS_URI + "/" + USER_ID + "/role-mappings/realm/composite"))
+        .andExpect(method(HttpMethod.GET))
+        .andExpect(header("Authorization", "Bearer service-token"))
+        .andRespond(
+            withSuccess(
+                "[{\"id\":\"r1\",\"name\":\"MASTER\",\"composite\":false},"
+                    + "{\"id\":\"r2\",\"name\":\"default-roles-sigl\",\"composite\":true}]",
+                MediaType.APPLICATION_JSON));
+
+    assertThat(directory.realmRolesOf(USER_ID)).contains(Set.of("MASTER", "default-roles-sigl"));
+    server.verify();
+  }
+
+  @Test
+  void hasNoRolesForAnUnknownAccount() {
+    server
+        .expect(requestTo(USERS_URI + "/" + USER_ID + "/role-mappings/realm/composite"))
+        .andRespond(withResourceNotFound());
+
+    assertThat(directory.realmRolesOf(USER_ID)).isEmpty();
+  }
+
+  @Test
+  void reportsAnUnreachableDirectoryWhenReadingRoles() {
+    server
+        .expect(requestTo(USERS_URI + "/" + USER_ID + "/role-mappings/realm/composite"))
+        .andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+    assertThatThrownBy(() -> directory.realmRolesOf(USER_ID))
         .isInstanceOf(ServiceUnavailableException.class);
   }
 }
