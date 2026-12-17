@@ -1,12 +1,17 @@
 package com.sigl.projets.domain;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -40,6 +45,12 @@ public class Project {
   @Enumerated(EnumType.STRING)
   @Column(name = "visibility_level", nullable = false)
   private VisibilityLevel visibilityLevel;
+
+  /** Rule R8: who may see a CONFIDENTIAL project besides its manager (granted by story A06). */
+  @ElementCollection
+  @CollectionTable(name = "project_authorized_user", joinColumns = @JoinColumn(name = "project_id"))
+  @Column(name = "user_id")
+  private Set<UUID> authorizedUserIds = new HashSet<>();
 
   protected Project() {}
 
