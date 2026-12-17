@@ -34,7 +34,7 @@ rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
   usecase "Se connecter à la plate-forme" as UC_CON
   usecase "Consulter la fiche\nde ses apprentis" as UC_FICHE
   usecase "Consulter le calendrier\nd'alternance de ses apprentis" as UC_CAL
-  usecase "Gérer l'apprenti\n(affectations, suivi des projets,\nfiche de synthèse)" as UC_GERER
+  usecase "Gérer l'apprenti\n(affectations, suivi des projets,\nappréciations, fiche de synthèse)" as UC_GERER
   usecase "Consulter les documents\nde l'apprenti" as UC_DOCS
   usecase "Commenter un document" as UC_COMM
   usecase "Évaluer l'apprenti" as UC_APPR
@@ -59,5 +59,5 @@ UC_CON ---> KC
 UC_GERER ---> CP
 UC_GERER ---> RH
 
-note "« Gérer l'apprenti » : valider ou refuser une affectation\n« Proposée », suivre l'avancement de ses projets et valider\nsa fiche de synthèse avant sa transmission à l'école." as N1
+note "« Gérer l'apprenti » : valider ou refuser une affectation\n« Proposée », suivre l'avancement de ses projets, valider\nune appréciation soumise ou en demander la correction,\net valider sa fiche de synthèse avant sa transmission à l'école." as N1
 @enduml
