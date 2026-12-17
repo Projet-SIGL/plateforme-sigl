@@ -45,12 +45,13 @@ function ProjectManager({ projectManagerId, memberNames }: { projectManagerId: s
   if (memberNames.status === 'pending') {
     return <Skeleton variant="text" width="30%" aria-label="Chargement du chef de projet" />;
   }
-  const manager =
-    memberNames.status === 'success'
-      ? memberNames.names.find((name) => name.userId === projectManagerId)
-      : undefined;
-  if (!manager) {
+  if (memberNames.status === 'error') {
     return <Typography color="text.secondary">Nom indisponible</Typography>;
+  }
+  const manager = memberNames.names.find((name) => name.userId === projectManagerId);
+  if (!manager) {
+    // The lookup worked but the account is gone, as for team members.
+    return <Typography color="text.secondary">Compte introuvable</Typography>;
   }
   return <Typography>{formatEmployeeName(manager)}</Typography>;
 }
