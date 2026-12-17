@@ -74,7 +74,7 @@ class SchoolContactControllerTest {
             put("/api/ecoles/{s}/contacts/{c}", school, contact)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY)
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
         .andExpect(status().isBadRequest());
   }
 
@@ -162,5 +162,15 @@ class SchoolContactControllerTest {
                 .content(newContact(UUID.randomUUID(), "REGISTRAR"))
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void anAdminCannotEditAContact() throws Exception {
+    mvc.perform(
+            put("/api/ecoles/{s}/contacts/{c}", school, contact)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isForbidden());
   }
 }

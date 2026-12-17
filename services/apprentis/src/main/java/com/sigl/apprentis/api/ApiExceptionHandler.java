@@ -5,6 +5,7 @@ import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.IllegalTransitionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
+import com.sigl.apprentis.domain.ServiceUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -42,5 +43,10 @@ class ApiExceptionHandler {
   @ExceptionHandler(AlreadyExistsException.class)
   ProblemDetail alreadyExists(AlreadyExistsException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+  }
+
+  @ExceptionHandler(ServiceUnavailableException.class)
+  ProblemDetail unavailable(ServiceUnavailableException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
   }
 }
