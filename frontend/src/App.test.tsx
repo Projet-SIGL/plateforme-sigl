@@ -7,6 +7,10 @@ import { AuthContext, type AuthState } from './services/auth/AuthContext';
 import { theme } from './theme/theme';
 import type { Role } from './types/role';
 
+vi.mock('./pages/SchedulePage', () => ({
+  SchedulePage: () => <h1>Calendar of the apprentice</h1>,
+}));
+
 vi.mock('./pages/ProjectPage', () => ({
   ProjectPage: ({ projectId }: { projectId: string }) => <h1>Project {projectId}</h1>,
 }));
@@ -162,5 +166,18 @@ describe('App', () => {
     expect(screen.getAllByRole('navigation')).toHaveLength(1);
     expect(screen.getByRole('banner')).not.toContainElement(navigation);
     expect(within(navigation).getByRole('link', { name: 'Apprentis' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows the calendar of an apprentice on « Mon emploi du temps » (P01)', async () => {
+    renderApp('/emploi-du-temps', authState(['APPRENTICE']));
+
+    expect(await screen.findByRole('heading', { name: 'Calendar of the apprentice' })).toBeInTheDocument();
+  });
+
+  it('keeps the upcoming page for the other roles of the schedule', () => {
+    renderApp('/emploi-du-temps', authState(['MASTER']));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Mon emploi du temps' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Calendar of the apprentice' })).not.toBeInTheDocument();
   });
 });

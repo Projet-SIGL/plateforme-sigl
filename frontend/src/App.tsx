@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Box, CircularProgress } from '@mui/material';
 import { Navigate, Route, Routes } from 'react-router';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { useAuth } from './hooks/useAuth';
 import { AppLayout } from './components/layout/AppLayout';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -10,6 +11,9 @@ import { ROUTE_ROLES } from './routes/routeRoles';
 import type { Role } from './types/role';
 
 // Screens are loaded on first visit so that the main bundle stays the shell only.
+const SchedulePage = lazy(() =>
+  import('./pages/SchedulePage').then((module) => ({ default: module.SchedulePage })),
+);
 const ProjectRoutePage = lazy(() =>
   import('./pages/ProjectRoutePage').then((module) => ({ default: module.ProjectRoutePage })),
 );
@@ -19,6 +23,16 @@ const pageFallback = (
     <CircularProgress aria-label="Chargement de la page" />
   </Box>
 );
+
+/** P01 is the apprentice's own schedule; the other roles get theirs in later stories. */
+function SchedulePageForRole() {
+  const { roles } = useAuth();
+  return roles.includes('APPRENTICE') ? (
+    <SchedulePage />
+  ) : (
+    <UpcomingPage title="Mon emploi du temps" />
+  );
+}
 
 function guarded(allowedRoles: readonly Role[], page: ReactNode) {
   return (
@@ -47,7 +61,7 @@ export function App() {
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route
           path="emploi-du-temps"
-          element={guarded(ROUTE_ROLES.schedule, <UpcomingPage title="Mon emploi du temps" />)}
+          element={guarded(ROUTE_ROLES.schedule, <SchedulePageForRole />)}
         />
         <Route path="projets">
           <Route index element={guarded(ROUTE_ROLES.projects, <UpcomingPage title="Projets" />)} />
