@@ -78,6 +78,35 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "sigl-apprentis",
+      "name": "Compte de service du service Apprentis & alternance",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SIGL_APPRENTIS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"],
+      "optionalClientScopes": []
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      { "client": "sigl-apprentis", "roles": ["view-users"] }
+    ]
+  },
+  "users": [
+    {
+      "username": "service-account-sigl-apprentis",
+      "enabled": true,
+      "serviceAccountClientId": "sigl-apprentis",
+      "clientRoles": { "realm-management": ["view-users"] }
     }
   ]
 }

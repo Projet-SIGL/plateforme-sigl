@@ -6,6 +6,7 @@ import { createFakeKeycloak } from '../../test/fakeKeycloak';
 import type { AuthState } from './AuthContext';
 import { KeycloakProvider } from './KeycloakProvider';
 import { MIN_TOKEN_VALIDITY_SECONDS } from './keycloakSession';
+import { SessionExpiredError } from './SessionExpiredError';
 
 const onAuthRender = vi.fn<(auth: AuthState) => void>();
 
@@ -21,8 +22,8 @@ function latestAuth(): AuthState {
 function AuthProbe() {
   const auth = useAuth();
   onAuthRender(auth);
-  if (auth.isUnavailable) {
-    return <p>unavailable</p>;
+  if (auth.error) {
+    return <p>{auth.error}</p>;
   }
   return <p>{auth.isInitialized ? `ready:${auth.isAuthenticated}` : 'loading'}</p>;
 }
@@ -39,6 +40,7 @@ function renderProvider(client: Parameters<typeof KeycloakProvider>[0]['client']
 
 afterEach(() => {
   onAuthRender.mockReset();
+  window.sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -90,7 +92,7 @@ describe('KeycloakProvider', () => {
     fake.updateToken.mockRejectedValueOnce(new Error('session expired'));
 
     await act(async () => {
-      await expect(latestAuth().getAccessToken()).rejects.toThrow('session expired');
+      await expect(latestAuth().getAccessToken()).rejects.toBeInstanceOf(SessionExpiredError);
     });
 
     expect(fake.clearToken).toHaveBeenCalled();
@@ -112,7 +114,7 @@ describe('KeycloakProvider', () => {
     renderProvider(client);
     await screen.findByText('ready:false');
 
-    await expect(latestAuth().getAccessToken()).rejects.toThrow('not authenticated');
+    await expect(latestAuth().getAccessToken()).rejects.toBeInstanceOf(SessionExpiredError);
   });
 
   it('logs out back to the application home page', async () => {
@@ -123,6 +125,17 @@ describe('KeycloakProvider', () => {
     await latestAuth().logout();
 
     expect(fake.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin });
+  });
+
+  it('forgets the last forced login on logout, so the next login is not taken for a loop', async () => {
+    const { client } = createFakeKeycloak({ authenticated: true });
+    window.sessionStorage.setItem('sigl.auth.forcedLoginAt', String(Date.now()));
+    renderProvider(client);
+    await screen.findByText('ready:true');
+
+    await latestAuth().logout();
+
+    expect(window.sessionStorage.getItem('sigl.auth.forcedLoginAt')).toBeNull();
   });
 });
 
@@ -157,5 +170,42 @@ describe('KeycloakProvider login', () => {
     });
 
     expect(await screen.findByText('unavailable')).toBeInTheDocument();
+  });
+});
+
+describe('KeycloakProvider on a 401 from the gateway', () => {
+  it('logs in again the first time', async () => {
+    const { fake, client } = createFakeKeycloak({ authenticated: true, roles: ['HR'] });
+    renderProvider(client);
+    await screen.findByText('ready:true');
+
+    act(() => latestAuth().handleUnauthorized());
+
+    await waitFor(() => expect(fake.login).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows an error instead of looping when the previous forced login was less than a minute ago', async () => {
+    const { fake, client } = createFakeKeycloak({ authenticated: true, roles: ['HR'] });
+    window.sessionStorage.setItem('sigl.auth.forcedLoginAt', String(Date.now() - 5_000));
+    renderProvider(client);
+    await screen.findByText('ready:true');
+
+    act(() => latestAuth().handleUnauthorized());
+
+    expect(await screen.findByText('session-rejected')).toBeInTheDocument();
+    expect(fake.login).not.toHaveBeenCalled();
+  });
+
+  it('keeps the same handler across session changes, since the query client is created with the first one', async () => {
+    const { client } = createFakeKeycloak({ authenticated: true, roles: ['HR'] });
+    renderProvider(client);
+    await screen.findByText('ready:true');
+    const firstHandler = onAuthRender.mock.calls[0][0].handleUnauthorized;
+    window.sessionStorage.setItem('sigl.auth.forcedLoginAt', String(Date.now()));
+
+    act(() => latestAuth().handleUnauthorized());
+    await screen.findByText('session-rejected');
+
+    expect(latestAuth().handleUnauthorized).toBe(firstHandler);
   });
 });

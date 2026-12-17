@@ -28,7 +28,9 @@ startup if a variable is missing. The defaults match the local stack of `infra/`
 - API calls go through `useApiClient()` inside TanStack Query hooks: it targets the gateway and adds
   the `Authorization: Bearer` header. A failed call throws an `ApiError` whose `body` holds the
   service's ProblemDetail (`detail` and extra fields) for the error message. A 401 from the gateway
-  sends the user back to the login page.
+  sends the user back to the login page, unless the previous forced login was less than a minute
+  ago (`sessionStorage` key `sigl.auth.forcedLoginAt`): the gateway then rejects fresh tokens
+  (issuer or audience misconfigured) and protected pages show an error instead of looping.
 
 ## Commands
 

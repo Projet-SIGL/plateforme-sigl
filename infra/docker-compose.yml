@@ -42,6 +42,7 @@ services:
       KC_HEALTH_ENABLED: "true"
       SIGL_FRONTEND_URL: ${SIGL_FRONTEND_URL:-http://localhost:5173}
       SIGL_DEMO_USER_PASSWORD: ${SIGL_DEMO_USER_PASSWORD:?set SIGL_DEMO_USER_PASSWORD in infra/.env}
+      SIGL_APPRENTIS_CLIENT_SECRET: ${SIGL_APPRENTIS_CLIENT_SECRET:?set SIGL_APPRENTIS_CLIENT_SECRET in infra/.env}
       # Outgoing mail of the realm ("forgot password"). Locally it goes to Mailpit;
       # staging and production point these variables at a real SMTP relay.
       SIGL_SMTP_HOST: ${SIGL_SMTP_HOST:-mailpit}

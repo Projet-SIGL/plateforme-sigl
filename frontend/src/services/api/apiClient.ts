@@ -56,9 +56,8 @@ export function createApiClient(baseUrl: string, getAccessToken: () => Promise<s
         await readErrorBody(response),
       );
     }
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return (await response.json()) as T;
+    // 204, and some 200 or 201 answers (e.g. a PATCH), have no body.
+    const text = await response.text();
+    return (text === '' ? undefined : JSON.parse(text)) as T;
   };
 }
