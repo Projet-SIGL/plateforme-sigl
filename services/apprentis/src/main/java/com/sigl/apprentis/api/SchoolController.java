@@ -2,14 +2,18 @@ package com.sigl.apprentis.api;
 
 import com.sigl.apprentis.application.SchoolService;
 import com.sigl.apprentis.domain.School;
+import com.sigl.apprentis.domain.SchoolAlreadyExistsException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,5 +54,13 @@ class SchoolController {
   @PreAuthorize("hasAnyRole('HR', 'ADMIN')")
   List<SchoolResponse> search(@RequestParam(required = false) String recherche) {
     return service.search(recherche).stream().map(SchoolResponse::of).toList();
+  }
+
+  /** The 409 names the existing school, so that the client offers to select it instead. */
+  @ExceptionHandler(SchoolAlreadyExistsException.class)
+  ProblemDetail alreadyExists(SchoolAlreadyExistsException e) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    problem.setProperty("existingSchool", SchoolResponse.of(e.getExisting()));
+    return problem;
   }
 }

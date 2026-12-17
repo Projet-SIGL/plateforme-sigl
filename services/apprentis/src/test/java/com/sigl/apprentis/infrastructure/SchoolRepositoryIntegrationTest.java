@@ -34,10 +34,10 @@ class SchoolRepositoryIntegrationTest {
 
   @Test
   void findsTheSameNameWhateverTheCaseAndSpaces() {
-    schools.saveAndFlush(new School("ESEO", "Angers"));
+    School eseo = schools.saveAndFlush(new School("ESEO", "Angers"));
 
-    assertThat(schools.existsBySameName(" eseo ")).isTrue();
-    assertThat(schools.existsBySameName("ENSIM")).isFalse();
+    assertThat(schools.findBySameName(" eseo ")).map(School::getId).contains(eseo.getId());
+    assertThat(schools.findBySameName("ENSIM")).isEmpty();
   }
 
   @Test

@@ -1,8 +1,8 @@
 package com.sigl.apprentis.application;
 
-import com.sigl.apprentis.domain.AlreadyExistsException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.School;
+import com.sigl.apprentis.domain.SchoolAlreadyExistsException;
 import com.sigl.apprentis.infrastructure.SchoolRepository;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,14 +26,20 @@ public class SchoolService {
     if (cleanName.isEmpty() || cleanAddress.isEmpty()) {
       throw new InvalidRequestException("A school needs a name and an address");
     }
-    if (schools.existsBySameName(cleanName)) {
-      throw new AlreadyExistsException("A school named '" + cleanName + "' already exists");
-    }
+    schools
+        .findBySameName(cleanName)
+        .ifPresent(
+            existing -> {
+              throw new SchoolAlreadyExistsException(existing);
+            });
     try {
       return schools.saveAndFlush(new School(cleanName, cleanAddress));
     } catch (DataIntegrityViolationException e) {
       // Another request created the same school between the check and the insert.
-      throw new AlreadyExistsException("A school named '" + cleanName + "' already exists");
+      throw schools
+          .findBySameName(cleanName)
+          .map(SchoolAlreadyExistsException::new)
+          .orElseThrow(() -> e);
     }
   }
 

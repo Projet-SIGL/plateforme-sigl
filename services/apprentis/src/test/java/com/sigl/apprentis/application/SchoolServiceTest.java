@@ -7,11 +7,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sigl.apprentis.domain.AlreadyExistsException;
+import com.sigl.apprentis.domain.SchoolAlreadyExistsException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.School;
 import com.sigl.apprentis.infrastructure.SchoolRepository;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -29,7 +30,7 @@ class SchoolServiceTest {
 
   @Test
   void createsASchoolWithTrimmedFields() {
-    when(schools.existsBySameName("ESEO")).thenReturn(false);
+    when(schools.findBySameName("ESEO")).thenReturn(Optional.empty());
     when(schools.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
     School school = service().create("  ESEO ", " 10 bd Jean Jeanneteau, Angers ");
@@ -41,20 +42,24 @@ class SchoolServiceTest {
 
   @Test
   void refusesASchoolWithTheSameName() {
-    when(schools.existsBySameName("eseo")).thenReturn(true);
+    School existing = new School("ESEO", "Angers");
+    when(schools.findBySameName("eseo")).thenReturn(Optional.of(existing));
 
     assertThatThrownBy(() -> service().create("eseo", "Angers"))
-        .isInstanceOf(AlreadyExistsException.class);
+        .isInstanceOfSatisfying(
+            SchoolAlreadyExistsException.class, e -> assertThat(e.getExisting()).isSameAs(existing));
     verify(schools, never()).saveAndFlush(any());
   }
 
   @Test
   void refusesTheDuplicateCreatedByAConcurrentRequest() {
-    when(schools.existsBySameName("ESEO")).thenReturn(false);
+    School winner = new School("ESEO", "Angers");
+    when(schools.findBySameName("ESEO")).thenReturn(Optional.empty(), Optional.of(winner));
     when(schools.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("unique"));
 
     assertThatThrownBy(() -> service().create("ESEO", "Angers"))
-        .isInstanceOf(AlreadyExistsException.class);
+        .isInstanceOfSatisfying(
+            SchoolAlreadyExistsException.class, e -> assertThat(e.getExisting()).isSameAs(winner));
   }
 
   @Test

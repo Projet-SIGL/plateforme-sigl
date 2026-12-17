@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sigl.apprentis.application.SchoolService;
-import com.sigl.apprentis.domain.AlreadyExistsException;
+import com.sigl.apprentis.domain.SchoolAlreadyExistsException;
 import com.sigl.apprentis.domain.School;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -60,10 +60,13 @@ class SchoolControllerTest {
 
   @Test
   void aSchoolWithTheSameNameIsAConflict() throws Exception {
-    when(service.create(any(), any())).thenThrow(new AlreadyExistsException("exists"));
+    School existing = new School("ESEO", "10 bd Jean Jeanneteau, Angers");
+    when(service.create(any(), any())).thenThrow(new SchoolAlreadyExistsException(existing));
 
     mvc.perform(createSchool(ESEO).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.existingSchool.id").value(existing.getId().toString()))
+        .andExpect(jsonPath("$.existingSchool.name").value("ESEO"));
   }
 
   @Test
