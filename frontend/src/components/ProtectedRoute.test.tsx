@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../services/auth/AuthContext';
 import type { Role } from '../types/role';
@@ -7,13 +7,14 @@ import { ProtectedRoute } from './ProtectedRoute';
 function authState(overrides: Partial<AuthState>): AuthState {
   return {
     isInitialized: true,
-    isUnavailable: false,
+    error: null,
     isAuthenticated: true,
     roles: [],
     userName: undefined,
     login: vi.fn(async () => undefined),
     logout: vi.fn(async () => undefined),
     getAccessToken: vi.fn(async () => 'token'),
+    handleUnauthorized: vi.fn(),
     ...overrides,
   };
 }
@@ -48,12 +49,37 @@ describe('ProtectedRoute', () => {
   });
 
   it('explains that authentication is unavailable instead of redirecting to an error page', () => {
-    const auth = authState({ isUnavailable: true, isAuthenticated: false });
+    const auth = authState({ error: 'unavailable', isAuthenticated: false });
 
     renderRoute(auth, ['HR']);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Service d’authentification indisponible');
     expect(auth.login).not.toHaveBeenCalled();
+  });
+
+  it('stops redirecting when the platform keeps rejecting the session', () => {
+    const auth = authState({ error: 'session-rejected', isAuthenticated: true, roles: ['HR'] });
+
+    renderRoute(auth, ['HR']);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('La plateforme refuse votre session');
+    expect(screen.queryByText('Protected page')).not.toBeInTheDocument();
+    expect(auth.login).not.toHaveBeenCalled();
+  });
+
+  it('lets a user whose session is rejected log out', () => {
+    const auth = authState({ error: 'session-rejected', isAuthenticated: true, roles: ['HR'] });
+
+    renderRoute(auth, ['HR']);
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no logout while Keycloak is unavailable', () => {
+    renderRoute(authState({ error: 'unavailable', isAuthenticated: false }), ['HR']);
+
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).not.toBeInTheDocument();
   });
 
   it('shows the page to a user holding an allowed role', () => {
