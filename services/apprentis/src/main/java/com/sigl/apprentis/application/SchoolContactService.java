@@ -18,7 +18,7 @@ public class SchoolContactService {
     this.contacts = contacts;
   }
 
-  /** HR and admins edit any contact; a school contact only edits contacts of its own school. */
+  /** HR edits any contact; a school contact only edits contacts of its own school. */
   @Transactional
   public SchoolContact update(
       Viewer viewer, UUID schoolId, UUID contactId, String name, String email, String phone) {
