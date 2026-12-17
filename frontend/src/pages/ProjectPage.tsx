@@ -1,10 +1,12 @@
-import { Alert, CircularProgress, Container, Paper, Stack, Typography } from '@mui/material';
+import { Alert, CircularProgress, Container, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { useId, type ReactNode } from 'react';
 import { MilestoneList } from '../components/project/MilestoneList';
 import { ProjectStatusChip } from '../components/project/ProjectStatusChip';
-import { TeamList } from '../components/project/TeamList';
+import { TeamList, type MemberNames } from '../components/project/TeamList';
 import { VisibilityBadge } from '../components/project/VisibilityBadge';
+import { formatEmployeeName } from '../components/project/formatEmployeeName';
 import { formatLocalDate } from '../components/project/formatLocalDate';
+import { useEmployeeNames } from '../hooks/useEmployeeNames';
 import { useProjectDetails } from '../hooks/useProjectDetails';
 import { ApiError } from '../services/api/apiClient';
 import type { ProjectDetails } from '../types/project';
@@ -39,8 +41,29 @@ function errorMessage(error: Error): string {
   return 'Impossible de charger ce projet. Réessayez dans quelques instants.';
 }
 
+function ProjectManager({ projectManagerId, memberNames }: { projectManagerId: string; memberNames: MemberNames }) {
+  if (memberNames.status === 'pending') {
+    return <Skeleton variant="text" width="30%" aria-label="Chargement du chef de projet" />;
+  }
+  const manager =
+    memberNames.status === 'success'
+      ? memberNames.names.find((name) => name.userId === projectManagerId)
+      : undefined;
+  if (!manager) {
+    return <Typography color="text.secondary">Nom indisponible</Typography>;
+  }
+  return <Typography>{formatEmployeeName(manager)}</Typography>;
+}
+
 function ProjectContent({ details }: { details: ProjectDetails }) {
   const { project, teams, milestones } = details;
+  // One lookup for the manager and every member, so the page makes a single extra call.
+  const namesQuery = useEmployeeNames([project.projectManagerId, ...teams.flatMap((team) => team.memberIds)]);
+  const memberNames: MemberNames = namesQuery.isPending
+    ? { status: 'pending' }
+    : namesQuery.isError
+      ? { status: 'error' }
+      : { status: 'success', names: namesQuery.data };
   return (
     <Stack spacing={3}>
       <Stack spacing={1}>
@@ -58,12 +81,16 @@ function ProjectContent({ details }: { details: ProjectDetails }) {
       </Stack>
 
       <Section title="Chef de projet">
-        {/* Only the account id is known until a user lookup endpoint exists. */}
-        <Typography>Identifiant du compte : {project.projectManagerId}</Typography>
+        <ProjectManager projectManagerId={project.projectManagerId} memberNames={memberNames} />
       </Section>
 
       <Section title="Équipes">
-        <TeamList teams={teams} />
+        {memberNames.status === 'error' && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            Les noms des membres n’ont pas pu être chargés. Réessayez dans quelques instants.
+          </Alert>
+        )}
+        <TeamList teams={teams} memberNames={memberNames} />
       </Section>
 
       <Section title="Jalons">
@@ -75,8 +102,9 @@ function ProjectContent({ details }: { details: ProjectDetails }) {
 
 /**
  * Project page (story P04): header, project manager, teams and milestones from the Projets
- * service. The page takes the project id as a prop so that the router can mount it on
- * `/projets/:id` without the page depending on React Router.
+ * service, with people's names from the Apprentis service (`GET /api/employes`). The page
+ * takes the project id as a prop so that the router can mount it on `/projets/:id` without
+ * the page depending on React Router.
  */
 export function ProjectPage({ projectId }: ProjectPageProps) {
   const { data, error, isPending } = useProjectDetails(projectId);
