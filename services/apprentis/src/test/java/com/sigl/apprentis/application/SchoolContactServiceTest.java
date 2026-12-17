@@ -3,9 +3,12 @@ package com.sigl.apprentis.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sigl.apprentis.application.ApprenticeService.Viewer;
+import com.sigl.apprentis.domain.AlreadyExistsException;
 import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
@@ -100,5 +103,77 @@ class SchoolContactServiceTest {
         .isInstanceOf(InvalidRequestException.class);
     assertThatThrownBy(() -> new SchoolContact(school, UUID.randomUUID(), null, "A", "a@school.fr", null))
         .isInstanceOf(InvalidRequestException.class);
+  }
+
+  @Test
+  void hrRegistersTheThreeContactsOfASchool() {
+    when(contacts.schoolExists(school)).thenReturn(true);
+    when(contacts.save(any())).thenAnswer(call -> call.getArgument(0));
+
+    for (ContactPosition position : ContactPosition.values()) {
+      SchoolContact created =
+          service.create(school, UUID.randomUUID(), position, "Contact " + position, position + "@school.fr", null);
+      assertThat(created.getSchoolId()).isEqualTo(school);
+      assertThat(created.getPosition()).isEqualTo(position);
+    }
+  }
+
+  @Test
+  void aContactOfAnUnknownSchoolIsNotFound() {
+    when(contacts.schoolExists(school)).thenReturn(false);
+
+    assertThatThrownBy(
+            () -> service.create(school, UUID.randomUUID(), ContactPosition.REGISTRAR, "A", "a@school.fr", null))
+        .isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void aContactWithoutNameIsRejected() {
+    when(contacts.schoolExists(school)).thenReturn(true);
+
+    assertThatThrownBy(
+            () -> service.create(school, UUID.randomUUID(), ContactPosition.REGISTRAR, " ", "a@school.fr", null))
+        .isInstanceOf(InvalidRequestException.class);
+    verify(contacts, never()).save(any());
+  }
+
+  @Test
+  void aContactWithAnInvalidEmailIsRejected() {
+    when(contacts.schoolExists(school)).thenReturn(true);
+
+    assertThatThrownBy(
+            () -> service.create(school, UUID.randomUUID(), ContactPosition.REGISTRAR, "A", "not-an-email", null))
+        .isInstanceOf(InvalidRequestException.class);
+    verify(contacts, never()).save(any());
+  }
+
+  @Test
+  void aContactWithoutPositionIsRejected() {
+    when(contacts.schoolExists(school)).thenReturn(true);
+
+    assertThatThrownBy(() -> service.create(school, UUID.randomUUID(), null, "A", "a@school.fr", null))
+        .isInstanceOf(InvalidRequestException.class);
+  }
+
+  @Test
+  void anAccountAlreadyUsedByAContactIsAConflict() {
+    UUID account = UUID.randomUUID();
+    when(contacts.schoolExists(school)).thenReturn(true);
+    when(contacts.existsByUserId(account)).thenReturn(true);
+
+    assertThatThrownBy(() -> service.create(school, account, ContactPosition.REGISTRAR, "A", "a@school.fr", null))
+        .isInstanceOf(AlreadyExistsException.class);
+    verify(contacts, never()).save(any());
+  }
+
+  @Test
+  void anEmailAlreadyUsedByAContactIsAConflict() {
+    when(contacts.schoolExists(school)).thenReturn(true);
+    when(contacts.existsByEmailIgnoreCase("a@school.fr")).thenReturn(true);
+
+    assertThatThrownBy(
+            () -> service.create(school, UUID.randomUUID(), ContactPosition.REGISTRAR, "A", "a@school.fr", null))
+        .isInstanceOf(AlreadyExistsException.class);
+    verify(contacts, never()).save(any());
   }
 }

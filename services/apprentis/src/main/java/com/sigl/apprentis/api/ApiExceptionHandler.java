@@ -1,5 +1,6 @@
 package com.sigl.apprentis.api;
 
+import com.sigl.apprentis.domain.AlreadyExistsException;
 import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.IllegalTransitionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
@@ -35,6 +36,11 @@ class ApiExceptionHandler {
 
   @ExceptionHandler(IllegalTransitionException.class)
   ProblemDetail conflict(IllegalTransitionException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+  }
+
+  @ExceptionHandler(AlreadyExistsException.class)
+  ProblemDetail alreadyExists(AlreadyExistsException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
   }
 }

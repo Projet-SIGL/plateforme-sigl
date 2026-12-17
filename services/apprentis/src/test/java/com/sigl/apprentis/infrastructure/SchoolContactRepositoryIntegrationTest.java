@@ -73,6 +73,23 @@ class SchoolContactRepositoryIntegrationTest {
   }
 
   @Test
+  void findsAnEmailAlreadyUsedWhateverTheCase() {
+    contacts.saveAndFlush(contact(school, UUID.randomUUID(), "Alice"));
+
+    assertThat(contacts.existsByEmailIgnoreCase("ALICE@school.fr")).isTrue();
+    assertThat(contacts.existsByEmailIgnoreCase("bob@school.fr")).isFalse();
+  }
+
+  @Test
+  void findsAnAccountAlreadyUsedByAContact() {
+    UUID account = UUID.randomUUID();
+    contacts.saveAndFlush(contact(school, account, "Alice"));
+
+    assertThat(contacts.existsByUserId(account)).isTrue();
+    assertThat(contacts.existsByUserId(UUID.randomUUID())).isFalse();
+  }
+
+  @Test
   void thePositionIsCheckedByTheDatabase() {
     assertThatThrownBy(
             () ->
