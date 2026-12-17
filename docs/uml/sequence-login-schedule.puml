@@ -66,6 +66,12 @@ end
 
 == 2. Consultation de « Mon emploi du temps » (semaine ou mois) ==
 
+note over UI
+  Pour un apprenti, seulement si
+  GET /api/apprentis/moi a répondu 200 OK :
+  sans dossier, il n'y a pas d'apprenticeId.
+end note
+
 AP -> UI : Choisir la vue (semaine / mois) et la période
 
 note over UI, GW
