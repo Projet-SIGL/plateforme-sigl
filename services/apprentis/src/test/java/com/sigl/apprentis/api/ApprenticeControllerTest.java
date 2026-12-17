@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sigl.apprentis.application.ApprenticeService;
 import com.sigl.apprentis.domain.Apprentice;
+import com.sigl.apprentis.domain.NotFoundException;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -65,5 +66,37 @@ class ApprenticeControllerTest {
             get("/api/apprentis")
                 .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString())).authorities(new SimpleGrantedAuthority("ROLE_HR"))))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  void anApprenticeReadsTheirOwnFile() throws Exception {
+    UUID account = UUID.randomUUID();
+    Apprentice alice = new Apprentice("Alice", UUID.randomUUID(), null, account);
+    when(service.mine(account)).thenReturn(alice);
+
+    mvc.perform(
+            get("/api/apprentis/moi")
+                .with(jwt().jwt(j -> j.subject(account.toString())).authorities(new SimpleGrantedAuthority("ROLE_APPRENTICE"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(alice.getId().toString()))
+        .andExpect(jsonPath("$.name").value("Alice"));
+  }
+
+  @Test
+  void anAccountWithoutFileIsNotFound() throws Exception {
+    when(service.mine(any())).thenThrow(new NotFoundException("No apprentice file for this account"));
+
+    mvc.perform(
+            get("/api/apprentis/moi")
+                .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString())).authorities(new SimpleGrantedAuthority("ROLE_APPRENTICE"))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void onlyAnApprenticeReadsTheirOwnFile() throws Exception {
+    mvc.perform(
+            get("/api/apprentis/moi")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isForbidden());
   }
 }

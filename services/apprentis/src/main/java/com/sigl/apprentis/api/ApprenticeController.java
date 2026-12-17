@@ -35,4 +35,10 @@ class ApprenticeController {
       Authentication auth, @AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String recherche) {
     return service.search(ViewerFactory.of(auth, jwt), recherche).stream().map(ApprenticeResponse::of).toList();
   }
+
+  @GetMapping("/moi")
+  @PreAuthorize("hasRole('APPRENTICE')")
+  ApprenticeResponse mine(@AuthenticationPrincipal Jwt jwt) {
+    return ApprenticeResponse.of(service.mine(Accounts.idOf(jwt)));
+  }
 }

@@ -29,18 +29,47 @@ public class CalendarService {
     this.apprentices = apprentices;
   }
 
-  /** A school contact only reads the calendar of an apprentice of their own school. */
+  /**
+   * The caller of a calendar read: their Keycloak account, whether one of their roles reads any
+   * apprentice's calendar, and their school when they are a school contact.
+   */
+  public record Reader(UUID accountId, boolean readsAnyCalendar, Viewer viewer) {}
+
+  /**
+   * Reads the calendar periods that overlap [from, to], or all of them when both bounds are
+   * omitted. A school contact only reads the apprentices of their own school; an apprentice only
+   * reads their own calendar (P01), with the same 403 whether the other file exists or not.
+   */
   @Transactional(readOnly = true)
-  public List<CalendarPeriod> list(Viewer viewer, UUID apprenticeId) {
-    Apprentice apprentice =
-        apprentices
-            .findById(apprenticeId)
-            .orElseThrow(() -> new NotFoundException("Apprentice not found"));
-    if (viewer.school()
-        && (viewer.schoolId() == null || !viewer.schoolId().equals(apprentice.getSchoolId()))) {
-      throw new ForbiddenActionException("A school contact only sees its own apprentices");
+  public List<CalendarPeriod> read(Reader reader, UUID apprenticeId, LocalDate from, LocalDate to) {
+    if ((from == null) != (to == null)) {
+      throw new InvalidRequestException("debut and fin must be given together");
     }
-    return periods.findByApprenticeIdOrderByStartDate(apprenticeId);
+    if (from != null && from.isAfter(to)) {
+      throw new InvalidRequestException("debut must not be after fin");
+    }
+    Viewer viewer = reader.viewer();
+    if (viewer.school()) {
+      Apprentice apprentice =
+          apprentices
+              .findById(apprenticeId)
+              .orElseThrow(() -> new NotFoundException("Apprentice not found"));
+      if (viewer.schoolId() == null || !viewer.schoolId().equals(apprentice.getSchoolId())) {
+        throw new ForbiddenActionException("A school contact only sees its own apprentices");
+      }
+    } else if (reader.readsAnyCalendar()) {
+      requireApprentice(apprenticeId);
+    } else {
+      boolean own =
+          apprentices.findById(apprenticeId).filter(a -> a.belongsTo(reader.accountId())).isPresent();
+      if (!own) {
+        throw new ForbiddenActionException("An apprentice can only read their own calendar");
+      }
+    }
+    return from == null
+        ? periods.findByApprenticeIdOrderByStartDate(apprenticeId)
+        : periods.findByApprenticeIdAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDate(
+            apprenticeId, to, from);
   }
 
   /** Adds one class or company period (R05). */

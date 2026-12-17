@@ -2,6 +2,7 @@ package com.sigl.apprentis.application;
 
 import com.sigl.apprentis.domain.Apprentice;
 import com.sigl.apprentis.domain.ForbiddenActionException;
+import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.infrastructure.ApprenticeRepository;
 import java.util.List;
 import java.util.UUID;
@@ -32,5 +33,16 @@ public class ApprenticeService {
           viewer.schoolId(), query);
     }
     return apprentices.findByArchivedFalseAndNameContainingIgnoreCase(query);
+  }
+
+  /** The apprentice file of the connected account, so that the client knows its own id. */
+  @Transactional(readOnly = true)
+  public Apprentice mine(UUID accountId) {
+    if (accountId == null) {
+      throw new NotFoundException("No apprentice file for this account");
+    }
+    return apprentices
+        .findByUserId(accountId)
+        .orElseThrow(() -> new NotFoundException("No apprentice file for this account"));
   }
 }
