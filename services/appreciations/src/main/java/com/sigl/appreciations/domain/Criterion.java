@@ -24,6 +24,9 @@ public class Criterion {
   protected Criterion() {}
 
   public Criterion(UUID id, String label, int maxScore) {
+    if (label == null || label.isBlank()) {
+      throw new InvalidAppraisalException("A criterion needs a label");
+    }
     if (maxScore <= 0) {
       throw new InvalidAppraisalException("Criterion max score must be positive");
     }
