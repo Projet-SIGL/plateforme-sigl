@@ -1,0 +1,73 @@
+@startuml use-case-global-3-project-management
+' Partie 1 §1 - Vue globale 3/3 : sous-systèmes Projets, Ressources & architecture et Réunions & documents.
+' Vérifié contre la consigne du gabarit (dossier de spécification) et les user stories.
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #EEF4FB
+  BorderColor #2F5D8C
+  ArrowColor #2F5D8C
+}
+skinparam actor {
+  BorderColor #2F5D8C
+  BackgroundColor #FFFFFF
+}
+skinparam rectangle {
+  BorderColor #2F5D8C
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #FFF8E1
+  BorderColor #C9A227
+}
+skinparam ArrowColor #2F5D8C
+title Vue globale (3/3) — Pilotage des projets
+left to right direction
+
+actor "Direction" as DIR
+actor "Apprenti" as AP
+actor "Collaborateur" as COL
+
+rectangle "Plate-forme de pilotage des projets et de suivi des apprentis" {
+  package "Service Ressources & architecture" {
+    usecase "Gérer l'architecture\ndu projet" as R_ARCHI
+    usecase "Gérer les ressources\ndu projet" as R_RES
+  }
+  package "Service Projets" {
+    usecase "Gérer un projet\n(équipes, tâches, jalons,\nvisibilité)" as P_GERER
+    usecase "Positionner un apprenti\nsur un projet" as P_AFF
+    usecase "Vérifier le calendrier\nd'alternance" as P_VERIF
+    usecase "Signaler les conflits\nde calendrier" as P_CONF
+    usecase "Consulter le tableau de\nbord du portefeuille" as P_TDB
+    usecase "Gérer ses tâches" as P_TACHES
+  }
+  package "Service Réunions & documents" {
+    usecase "Planifier une réunion" as M_REU
+    usecase "Proposer des\ncréneaux communs" as M_CREN
+    usecase "Déposer un document\nde projet" as M_DOC
+  }
+}
+
+actor "Chef de projet" as CP
+
+DIR -- P_TDB
+AP -- P_TACHES
+COL -- P_TACHES
+AP -- M_DOC
+COL -- M_DOC
+
+R_ARCHI --- CP
+R_RES --- CP
+P_GERER --- CP
+P_AFF --- CP
+M_REU --- CP
+
+P_AFF .right.> P_VERIF : <<include>>
+P_CONF .right.> P_AFF : <<extend>>\n[conflit]
+M_REU .right.> M_CREN : <<include>>
+M_DOC .right.> M_REU : <<extend>>
+@enduml
