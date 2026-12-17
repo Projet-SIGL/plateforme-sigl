@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 
 import com.sigl.appreciations.application.ApprenticeReferencePort.References;
 import com.sigl.appreciations.application.SummaryDocumentWriter.Sheet;
+import com.sigl.appreciations.application.SummaryService.Reader;
+import com.sigl.appreciations.application.SummaryService.ReaderRole;
 import com.sigl.appreciations.domain.Appraisal;
 import com.sigl.appreciations.domain.AppraisalStatus;
 import com.sigl.appreciations.domain.AppraisalSummary;
@@ -191,5 +193,88 @@ class SummaryServiceTest {
 
     assertThatThrownBy(() -> service.validate(master, summary.getId()))
         .isInstanceOf(IllegalTransitionException.class);
+  }
+
+  private void transmitted(AppraisalSummary summary) throws Exception {
+    Field field = AppraisalSummary.class.getDeclaredField("sentToSchool");
+    field.setAccessible(true);
+    field.set(summary, true);
+  }
+
+  @Test
+  void hrReadsAtAnyTime() throws Exception {
+    AppraisalSummary summary = stored(false);
+
+    assertThat(service.read(new Reader(hr, ReaderRole.HR, null), summary.getId())).isSameAs(summary);
+  }
+
+  @Test
+  void onlyTheAssignedMasterReads() throws Exception {
+    AppraisalSummary summary = stored(false);
+
+    assertThat(service.read(new Reader(master, ReaderRole.MASTER, null), summary.getId()))
+        .isSameAs(summary);
+    assertThatThrownBy(
+            () -> service.read(new Reader(UUID.randomUUID(), ReaderRole.MASTER, null), summary.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void theApprenticeReadsOnlyHisOwnValidatedSummary() throws Exception {
+    AppraisalSummary pending = stored(false);
+    AppraisalSummary validated = stored(true);
+
+    assertThatThrownBy(
+            () -> service.read(new Reader(apprentice, ReaderRole.APPRENTICE, null), pending.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+    assertThat(service.read(new Reader(apprentice, ReaderRole.APPRENTICE, null), validated.getId()))
+        .isSameAs(validated);
+    assertThatThrownBy(
+            () ->
+                service.read(
+                    new Reader(UUID.randomUUID(), ReaderRole.APPRENTICE, null), validated.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void theSchoolReadsOnlyAfterTransmissionAndOnlyItsOwnApprentice() throws Exception {
+    AppraisalSummary summary = stored(true);
+    Reader own = new Reader(UUID.randomUUID(), ReaderRole.SCHOOL, school);
+
+    assertThatThrownBy(() -> service.read(own, summary.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+
+    transmitted(summary);
+    assertThat(service.read(own, summary.getId())).isSameAs(summary);
+    assertThatThrownBy(
+            () ->
+                service.read(
+                    new Reader(UUID.randomUUID(), ReaderRole.SCHOOL, UUID.randomUUID()),
+                    summary.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+    assertThatThrownBy(
+            () -> service.read(new Reader(UUID.randomUUID(), ReaderRole.SCHOOL, null), summary.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void listingKeepsOnlyWhatTheReaderMayRead() throws Exception {
+    AppraisalSummary pending = stored(false);
+    AppraisalSummary validated = stored(true);
+    when(summaries.findByApprenticeId(apprentice)).thenReturn(List.of(pending, validated));
+
+    assertThat(service.listFor(new Reader(apprentice, ReaderRole.APPRENTICE, null), apprentice))
+        .containsExactly(validated);
+    assertThat(service.listFor(new Reader(hr, ReaderRole.HR, null), apprentice))
+        .containsExactly(pending, validated);
+  }
+
+  @Test
+  void readingAnUnknownSummaryIsNotFound() {
+    UUID id = UUID.randomUUID();
+    when(summaries.findById(id)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.read(new Reader(hr, ReaderRole.HR, null), id))
+        .isInstanceOf(NotFoundException.class);
   }
 }

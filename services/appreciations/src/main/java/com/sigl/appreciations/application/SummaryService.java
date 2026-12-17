@@ -7,6 +7,7 @@ import com.sigl.appreciations.domain.Appraisal;
 import com.sigl.appreciations.domain.AppraisalStatus;
 import com.sigl.appreciations.domain.AppraisalSummary;
 import com.sigl.appreciations.domain.Criterion;
+import com.sigl.appreciations.domain.ForbiddenActionException;
 import com.sigl.appreciations.domain.NotFoundException;
 import com.sigl.appreciations.infrastructure.AppraisalRepository;
 import com.sigl.appreciations.infrastructure.CriterionRepository;
@@ -23,6 +24,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SummaryService {
+
+  public enum ReaderRole {
+    HR,
+    MASTER,
+    APPRENTICE,
+    SCHOOL
+  }
+
+  /** Who reads: the user, their role, and the school they belong to (school contacts only). */
+  public record Reader(UUID userId, ReaderRole role, UUID schoolId) {}
 
   private final SummaryRepository summaries;
   private final AppraisalRepository appraisals;
@@ -77,6 +88,46 @@ public class SummaryService {
     summary.markSent();
     events.summaryTransmitted(summary.getId(), summary.getApprenticeId(), refs.schoolId());
     return summary;
+  }
+
+  /**
+   * HR reads at any time. The assigned master reads their apprentice's summaries. The apprentice
+   * and the school only read once the master validated; the school also needs the transmission and
+   * to be the apprentice's own school (D01).
+   */
+  @Transactional(readOnly = true)
+  public AppraisalSummary read(Reader reader, UUID summaryId) {
+    AppraisalSummary summary =
+        summaries.findById(summaryId).orElseThrow(() -> new NotFoundException("Summary not found"));
+    requireReadable(reader, summary);
+    return summary;
+  }
+
+  @Transactional(readOnly = true)
+  public List<AppraisalSummary> listFor(Reader reader, UUID apprenticeId) {
+    return summaries.findByApprenticeId(apprenticeId).stream()
+        .filter(s -> canRead(reader, s))
+        .toList();
+  }
+
+  private void requireReadable(Reader reader, AppraisalSummary summary) {
+    if (!canRead(reader, summary)) {
+      throw new ForbiddenActionException("This summary is not available to you");
+    }
+  }
+
+  private boolean canRead(Reader reader, AppraisalSummary summary) {
+    return switch (reader.role()) {
+      case HR -> true;
+      case MASTER ->
+          reader.userId().equals(references.referencesOf(summary.getApprenticeId()).masterId());
+      case APPRENTICE ->
+          summary.isValidatedByMaster() && reader.userId().equals(summary.getApprenticeId());
+      case SCHOOL ->
+          summary.isSentToSchool()
+              && reader.schoolId() != null
+              && reader.schoolId().equals(references.referencesOf(summary.getApprenticeId()).schoolId());
+    };
   }
 
   /** Criteria, levels and periods only: the project of an appraisal never reaches the sheet. */

@@ -3,7 +3,9 @@ package com.sigl.appreciations.api;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +13,7 @@ import com.sigl.appreciations.application.SummaryService;
 import com.sigl.appreciations.domain.AppraisalSummary;
 import com.sigl.appreciations.domain.ForbiddenActionException;
 import com.sigl.appreciations.domain.IllegalTransitionException;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -130,5 +133,59 @@ class SummaryControllerTest {
 
     mvc.perform(post("/api/syntheses/" + UUID.randomUUID() + "/validation").with(as("MASTER")))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  void readingReturnsThePdf() throws Exception {
+    when(service.read(any(), any())).thenReturn(summary());
+
+    mvc.perform(get("/api/syntheses/" + UUID.randomUUID()).with(as("APPRENTICE")))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+        .andExpect(content().bytes(new byte[] {1}));
+  }
+
+  @Test
+  void aSchoolContactReadsThroughTheService() throws Exception {
+    when(service.read(any(), any())).thenReturn(summary());
+
+    mvc.perform(
+            get("/api/syntheses/" + UUID.randomUUID())
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject(user.toString()).claim("school_id", UUID.randomUUID().toString()))
+                        .authorities(new SimpleGrantedAuthority("ROLE_SCHOOL"))))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void adminAndOtherRolesCannotRead() throws Exception {
+    for (String role : new String[] {"ADMIN", "PROJECT_MANAGER", "MANAGEMENT"}) {
+      mvc.perform(get("/api/syntheses/" + UUID.randomUUID()).with(as(role)))
+          .andExpect(status().isForbidden());
+    }
+  }
+
+  @Test
+  void readingSomeoneElsesSummaryIs403() throws Exception {
+    when(service.read(any(), any())).thenThrow(new ForbiddenActionException("no"));
+
+    mvc.perform(get("/api/syntheses/" + UUID.randomUUID()).with(as("SCHOOL")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void listingByApprenticeReturnsTheVisibleSummaries() throws Exception {
+    when(service.listFor(any(), any())).thenReturn(List.of(summary()));
+
+    mvc.perform(get("/api/syntheses").param("apprenti", UUID.randomUUID().toString()).with(as("HR")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
+  void listingIsForbiddenToAdmin() throws Exception {
+    mvc.perform(get("/api/syntheses").param("apprenti", UUID.randomUUID().toString()).with(as("ADMIN")))
+        .andExpect(status().isForbidden());
   }
 }
