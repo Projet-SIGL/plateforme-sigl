@@ -8,9 +8,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sigl.apprentis.application.CalendarService.Reader;
-import com.sigl.apprentis.domain.Apprentice;
 import com.sigl.apprentis.domain.CalendarPeriod;
 import com.sigl.apprentis.domain.ForbiddenActionException;
+import com.sigl.apprentis.domain.Apprentice;
+import com.sigl.apprentis.application.ApprenticeService.Viewer;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.PeriodType;
@@ -40,15 +41,38 @@ class CalendarServiceTest {
     service = new CalendarService(periods, apprentices);
   }
 
+  private static final Viewer NOT_A_SCHOOL = new Viewer(false, null);
+
   private void apprenticeExists() {
     when(apprentices.existsById(apprentice)).thenReturn(true);
   }
 
   @Test
-  void unknownApprenticeIsNotFound() {
-    when(apprentices.existsById(apprentice)).thenReturn(false);
+  void aSchoolContactReadsTheCalendarOfItsOwnApprentice() {
+    UUID school = UUID.randomUUID();
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("Alice", school, UUID.randomUUID())));
+    when(periods.findByApprenticeIdOrderByStartDate(apprentice)).thenReturn(List.of());
 
-    assertThatThrownBy(() -> service.list(apprentice)).isInstanceOf(NotFoundException.class);
+    assertThat(service.read(new Reader(UUID.randomUUID(), false, new Viewer(true, school)), apprentice, null, null)).isEmpty();
+  }
+
+  @Test
+  void aSchoolContactCannotReadAnotherSchoolsApprentice() {
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("Alice", UUID.randomUUID(), UUID.randomUUID())));
+
+    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false, new Viewer(true, UUID.randomUUID())), apprentice, null, null))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void aSchoolContactWithoutSchoolIsRefused() {
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("Alice", UUID.randomUUID(), UUID.randomUUID())));
+
+    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false, new Viewer(true, null)), apprentice, null, null))
+        .isInstanceOf(ForbiddenActionException.class);
   }
 
   @Test
@@ -247,7 +271,7 @@ class CalendarServiceTest {
     when(periods.findByApprenticeIdAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDate(apprentice, to, from))
         .thenReturn(week);
 
-    assertThat(service.read(new Reader(account, false), apprentice, from, to)).isEqualTo(week);
+    assertThat(service.read(new Reader(account, false, NOT_A_SCHOOL), apprentice, from, to)).isEqualTo(week);
   }
 
   @Test
@@ -255,7 +279,7 @@ class CalendarServiceTest {
     when(apprentices.findById(apprentice))
         .thenReturn(Optional.of(new Apprentice("Bob", UUID.randomUUID(), null, UUID.randomUUID())));
 
-    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false), apprentice, null, null))
+    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false, NOT_A_SCHOOL), apprentice, null, null))
         .isInstanceOf(ForbiddenActionException.class);
     verify(periods, never()).findByApprenticeIdOrderByStartDate(any());
   }
@@ -264,7 +288,7 @@ class CalendarServiceTest {
   void anApprenticeAskingForAnUnknownFileGetsTheSameRefusal() {
     when(apprentices.findById(apprentice)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false), apprentice, null, null))
+    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false, NOT_A_SCHOOL), apprentice, null, null))
         .isInstanceOf(ForbiddenActionException.class);
   }
 
@@ -272,7 +296,7 @@ class CalendarServiceTest {
   void anAccountWithoutIdReadsNoCalendar() {
     when(apprentices.findById(apprentice)).thenReturn(Optional.of(new Apprentice("Alice", UUID.randomUUID(), null)));
 
-    assertThatThrownBy(() -> service.read(new Reader(null, false), apprentice, null, null))
+    assertThatThrownBy(() -> service.read(new Reader(null, false, NOT_A_SCHOOL), apprentice, null, null))
         .isInstanceOf(ForbiddenActionException.class);
   }
 
@@ -281,21 +305,21 @@ class CalendarServiceTest {
     apprenticeExists();
     when(periods.findByApprenticeIdOrderByStartDate(apprentice)).thenReturn(List.of());
 
-    assertThat(service.read(new Reader(UUID.randomUUID(), true), apprentice, null, null)).isEmpty();
+    assertThat(service.read(new Reader(UUID.randomUUID(), true, NOT_A_SCHOOL), apprentice, null, null)).isEmpty();
   }
 
   @Test
   void hrReadingAnUnknownApprenticeIsNotFound() {
     when(apprentices.existsById(apprentice)).thenReturn(false);
 
-    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), true), apprentice, null, null))
+    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), true, NOT_A_SCHOOL), apprentice, null, null))
         .isInstanceOf(NotFoundException.class);
   }
 
   @Test
   void boundsMustBeGivenTogether() {
     assertThatThrownBy(
-            () -> service.read(new Reader(UUID.randomUUID(), true), apprentice, LocalDate.of(2027, 5, 17), null))
+            () -> service.read(new Reader(UUID.randomUUID(), true, NOT_A_SCHOOL), apprentice, LocalDate.of(2027, 5, 17), null))
         .isInstanceOf(InvalidRequestException.class);
   }
 
@@ -304,7 +328,7 @@ class CalendarServiceTest {
     assertThatThrownBy(
             () ->
                 service.read(
-                    new Reader(UUID.randomUUID(), true), apprentice, LocalDate.of(2027, 5, 23), LocalDate.of(2027, 5, 17)))
+                    new Reader(UUID.randomUUID(), true, NOT_A_SCHOOL), apprentice, LocalDate.of(2027, 5, 23), LocalDate.of(2027, 5, 17)))
         .isInstanceOf(InvalidRequestException.class);
   }
 }

@@ -1,15 +1,16 @@
 package com.sigl.apprentis.api;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sigl.apprentis.application.ApprenticeService.Viewer;
 import com.sigl.apprentis.application.CalendarService;
 import com.sigl.apprentis.application.CalendarService.Reader;
 import com.sigl.apprentis.domain.CalendarPeriod;
@@ -40,9 +41,9 @@ class CalendarControllerTest {
   private final UUID apprentice = UUID.randomUUID();
 
   @Test
-  void onlyHrAndAdminAddPeriods() throws Exception {
+  void onlyHrAddsEvents() throws Exception {
     mvc.perform(
-            post("/api/apprentis/{id}/calendrier/periodes", apprentice)
+            post("/api/apprentis/{id}/calendrier/evenements", apprentice)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"type\":\"CLASS\",\"start\":\"2026-09-01\",\"end\":\"2026-09-12\"}")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_MASTER"))))
@@ -55,7 +56,7 @@ class CalendarControllerTest {
         .thenReturn(new CalendarPeriod(apprentice, PeriodType.CLASS, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 12)));
 
     mvc.perform(
-            post("/api/apprentis/{id}/calendrier/periodes", apprentice)
+            post("/api/apprentis/{id}/calendrier/evenements", apprentice)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"type\":\"CLASS\",\"start\":\"2026-09-01\",\"end\":\"2026-09-12\"}")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
@@ -72,7 +73,7 @@ class CalendarControllerTest {
                 .contentType("text/csv")
                 .content("CLASS,2026-09-01,2026-09-12")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
-        .andExpect(status().isCreated());
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -83,7 +84,7 @@ class CalendarControllerTest {
             post("/api/apprentis/{id}/calendrier/import", apprentice)
                 .contentType("text/csv")
                 .content("bad")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
         .andExpect(status().isBadRequest());
   }
 
@@ -96,7 +97,44 @@ class CalendarControllerTest {
                 .contentType("text/calendar")
                 .content("BEGIN:VCALENDAR\nEND:VCALENDAR")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
-        .andExpect(status().isCreated());
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void anAdminCannotAddEventsNorImport() throws Exception {
+    mvc.perform(
+            post("/api/apprentis/{id}/calendrier/evenements", apprentice)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"CLASS\",\"start\":\"2026-09-01\",\"end\":\"2026-09-12\"}")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/api/apprentis/{id}/calendrier/import", apprentice)
+                .contentType("text/csv")
+                .content("CLASS,2026-09-01,2026-09-12")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void adminAndManagementCannotReadACalendar() throws Exception {
+    for (String role : new String[] {"ROLE_ADMIN", "ROLE_MANAGEMENT"}) {
+      mvc.perform(
+              get("/api/apprentis/{id}/calendrier", apprentice)
+                  .with(jwt().authorities(new SimpleGrantedAuthority(role))))
+          .andExpect(status().isForbidden());
+    }
+  }
+
+  @Test
+  void aSchoolContactReadsTheCalendar() throws Exception {
+    mvc.perform(
+            get("/api/apprentis/{id}/calendrier", apprentice)
+                .with(
+                    jwt()
+                        .jwt(j -> j.claim("school_id", UUID.randomUUID().toString()))
+                        .authorities(new SimpleGrantedAuthority("ROLE_SCHOOL"))))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -104,7 +142,7 @@ class CalendarControllerTest {
     UUID account = UUID.randomUUID();
     LocalDate from = LocalDate.of(2027, 5, 17);
     LocalDate to = LocalDate.of(2027, 5, 23);
-    when(service.read(new Reader(account, false), apprentice, from, to))
+    when(service.read(new Reader(account, false, new Viewer(false, null)), apprentice, from, to))
         .thenReturn(List.of(new CalendarPeriod(apprentice, PeriodType.EXAM, LocalDate.of(2027, 5, 20), LocalDate.of(2027, 5, 21))));
 
     mvc.perform(
@@ -138,7 +176,7 @@ class CalendarControllerTest {
                 .with(jwt().jwt(j -> j.subject(account.toString())).authorities(new SimpleGrantedAuthority("ROLE_HR"))))
         .andExpect(status().isOk());
 
-    verify(service).read(new Reader(account, true), apprentice, null, null);
+    verify(service).read(new Reader(account, true, new Viewer(false, null)), apprentice, null, null);
   }
 
   @Test

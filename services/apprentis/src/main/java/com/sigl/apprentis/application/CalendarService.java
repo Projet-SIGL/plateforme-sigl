@@ -1,5 +1,6 @@
 package com.sigl.apprentis.application;
 
+import com.sigl.apprentis.application.ApprenticeService.Viewer;
 import com.sigl.apprentis.domain.Apprentice;
 import com.sigl.apprentis.domain.CalendarPeriod;
 import com.sigl.apprentis.domain.ForbiddenActionException;
@@ -20,12 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CalendarService {
 
-  /**
-   * The caller of a calendar read: their Keycloak account, and whether one of their roles reads
-   * any apprentice's calendar (otherwise they read only their own, as an apprentice).
-   */
-  public record Reader(UUID accountId, boolean readsAnyCalendar) {}
-
   private final CalendarPeriodRepository periods;
   private final ApprenticeRepository apprentices;
 
@@ -34,16 +29,16 @@ public class CalendarService {
     this.apprentices = apprentices;
   }
 
-  @Transactional(readOnly = true)
-  public List<CalendarPeriod> list(UUID apprenticeId) {
-    requireApprentice(apprenticeId);
-    return periods.findByApprenticeIdOrderByStartDate(apprenticeId);
-  }
+  /**
+   * The caller of a calendar read: their Keycloak account, whether one of their roles reads any
+   * apprentice's calendar, and their school when they are a school contact.
+   */
+  public record Reader(UUID accountId, boolean readsAnyCalendar, Viewer viewer) {}
 
   /**
    * Reads the calendar periods that overlap [from, to], or all of them when both bounds are
-   * omitted. An apprentice reads only their own calendar (P01): any other file is refused with
-   * the same 403, whether it exists or not, so that ids cannot be probed.
+   * omitted. A school contact only reads the apprentices of their own school; an apprentice only
+   * reads their own calendar (P01), with the same 403 whether the other file exists or not.
    */
   @Transactional(readOnly = true)
   public List<CalendarPeriod> read(Reader reader, UUID apprenticeId, LocalDate from, LocalDate to) {
@@ -53,7 +48,16 @@ public class CalendarService {
     if (from != null && from.isAfter(to)) {
       throw new InvalidRequestException("debut must not be after fin");
     }
-    if (reader.readsAnyCalendar()) {
+    Viewer viewer = reader.viewer();
+    if (viewer.school()) {
+      Apprentice apprentice =
+          apprentices
+              .findById(apprenticeId)
+              .orElseThrow(() -> new NotFoundException("Apprentice not found"));
+      if (viewer.schoolId() == null || !viewer.schoolId().equals(apprentice.getSchoolId())) {
+        throw new ForbiddenActionException("A school contact only sees its own apprentices");
+      }
+    } else if (reader.readsAnyCalendar()) {
       requireApprentice(apprenticeId);
     } else {
       boolean own =

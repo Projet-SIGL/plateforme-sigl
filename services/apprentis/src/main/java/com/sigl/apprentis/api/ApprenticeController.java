@@ -1,7 +1,6 @@
 package com.sigl.apprentis.api;
 
 import com.sigl.apprentis.application.ApprenticeService;
-import com.sigl.apprentis.application.ApprenticeService.Viewer;
 import com.sigl.apprentis.domain.Apprentice;
 import java.util.List;
 import java.util.UUID;
@@ -34,10 +33,7 @@ class ApprenticeController {
   @PreAuthorize("hasAnyRole('HR', 'ADMIN', 'MANAGEMENT', 'PROJECT_MANAGER', 'MASTER', 'SCHOOL')")
   List<ApprenticeResponse> search(
       Authentication auth, @AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String recherche) {
-    boolean school = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SCHOOL"));
-    String claim = jwt.getClaimAsString("school_id");
-    Viewer viewer = new Viewer(school, claim == null ? null : UUID.fromString(claim));
-    return service.search(viewer, recherche).stream().map(ApprenticeResponse::of).toList();
+    return service.search(ViewerFactory.of(auth, jwt), recherche).stream().map(ApprenticeResponse::of).toList();
   }
 
   @GetMapping("/moi")
