@@ -33,7 +33,7 @@ class SchoolContactController {
   }
 
   @PutMapping("/{contactId}")
-  @PreAuthorize("hasAnyRole('HR', 'ADMIN', 'SCHOOL')")
+  @PreAuthorize("hasAnyRole('HR', 'SCHOOL')")
   ContactResponse update(
       Authentication auth,
       @AuthenticationPrincipal Jwt jwt,
