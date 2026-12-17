@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sigl.apprentis.domain.SchoolAlreadyExistsException;
+import com.sigl.apprentis.domain.AlreadyExistsException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.School;
 import com.sigl.apprentis.infrastructure.SchoolRepository;
@@ -53,13 +55,13 @@ class SchoolServiceTest {
 
   @Test
   void refusesTheDuplicateCreatedByAConcurrentRequest() {
-    School winner = new School("ESEO", "Angers");
-    when(schools.findBySameName("ESEO")).thenReturn(Optional.empty(), Optional.of(winner));
+    when(schools.findBySameName("ESEO")).thenReturn(Optional.empty());
     when(schools.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("unique"));
 
     assertThatThrownBy(() -> service().create("ESEO", "Angers"))
-        .isInstanceOfSatisfying(
-            SchoolAlreadyExistsException.class, e -> assertThat(e.getExisting()).isSameAs(winner));
+        .isInstanceOf(AlreadyExistsException.class)
+        .isNotInstanceOf(SchoolAlreadyExistsException.class);
+    verify(schools, times(1)).findBySameName("ESEO");
   }
 
   @Test

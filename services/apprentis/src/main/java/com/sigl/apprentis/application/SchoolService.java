@@ -1,5 +1,6 @@
 package com.sigl.apprentis.application;
 
+import com.sigl.apprentis.domain.AlreadyExistsException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.School;
 import com.sigl.apprentis.domain.SchoolAlreadyExistsException;
@@ -35,11 +36,9 @@ public class SchoolService {
     try {
       return schools.saveAndFlush(new School(cleanName, cleanAddress));
     } catch (DataIntegrityViolationException e) {
-      // Another request created the same school between the check and the insert.
-      throw schools
-          .findBySameName(cleanName)
-          .map(SchoolAlreadyExistsException::new)
-          .orElseThrow(() -> e);
+      // Another request created the same school between the check and the insert. PostgreSQL has
+      // aborted this transaction, so the winner cannot be read here: the client searches again.
+      throw new AlreadyExistsException("A school named '" + cleanName + "' already exists");
     }
   }
 
