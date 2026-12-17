@@ -17,3 +17,18 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
+  http:
+    client:
+      # Calls to Keycloak must not hold a request thread when it does not answer (503 instead).
+      connect-timeout: 2s
+      read-timeout: 3s
+
+sigl:
+  keycloak:
+    # Admin API users endpoint of the realm, e.g. http://keycloak:8080/admin/realms/sigl/users
+    admin-users-uri: ${KEYCLOAK_ADMIN_USERS_URI}
+  service-account:
+    # Client "sigl-apprentis": client credentials grant, role view-users of realm-management only.
+    token-uri: ${KEYCLOAK_TOKEN_URI}
+    client-id: ${SERVICE_ACCOUNT_CLIENT_ID}
+    client-secret: ${SERVICE_ACCOUNT_CLIENT_SECRET}
