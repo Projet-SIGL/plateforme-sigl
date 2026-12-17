@@ -1,0 +1,287 @@
+@startuml class-diagram-full
+title Diagramme de classes complet (Modèle du domaine)
+skinparam dpi 150
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+class User as "User\n(Utilisateur)" {
+  + userId : UUID <<PK>>
+  + lastName : String
+  + firstName : String
+  + email : String <<unique>>
+  + roles : Set<Role>
+  + active : Boolean = true
+  + authenticate() : void
+  + deactivate() : void
+}
+class Company as "Company\n(Entreprise)" {
+  + companyId : UUID <<PK>>
+  + legalName : String
+  + address : String
+}
+class Employee as "Employee\n(Employé)" {
+  + employeeId : UUID <<PK>>
+  + userId : UUID <<unique>>
+  + companyId : UUID <<FK>>
+  + jobTitle : String
+  + department : String
+}
+class Apprentice as "Apprentice\n(Apprenti)" {
+  + contractStartDate : LocalDate
+  + contractEndDate : LocalDate
+  + hostDepartment : String
+  + skills : List<String>
+  + technologies : List<String>
+  + schoolId : UUID <<FK>>
+  + masterId : UUID <<FK>>
+  + archived : Boolean = false
+  + archive() : void
+}
+class ApprenticeshipMaster as "ApprenticeshipMaster\n(Maître d'apprentissage)" {
+  + specialty : String
+  + decideAssignment(assignmentId, decision) : void
+  + validateSummary(summaryId) : void
+}
+class School as "School\n(École)" {
+  + schoolId : UUID <<PK>>
+  + name : String <<unique>>
+  + address : String
+}
+class SchoolContact as "SchoolContact\n(Contact école)" {
+  + contactId : UUID <<PK>>
+  + userId : UUID <<unique>>
+  + schoolId : UUID <<FK>>
+  + phone : String
+  + position : SchoolContactPosition
+}
+class CalendarEvent as "CalendarEvent\n(Événement calendrier)" {
+  + eventId : UUID <<PK>>
+  + apprenticeId : UUID <<FK>>
+  + label : String
+  + type : CalendarEventType
+  + startAt : LocalDateTime
+  + endAt : LocalDateTime
+}
+class Project as "Project\n(Projet)" {
+  + projectId : UUID <<PK>>
+  + name : String <<unique>>
+  + description : String
+  + client : String
+  + projectManagerId : UUID <<FK>>
+  + startDate : LocalDate
+  + endDate : LocalDate
+  + visibilityLevel : VisibilityLevel
+  + authorizedUserIds : Set<UUID>
+  + status : ProjectStatus
+  + changeVisibility(level) : void
+  + closeProject() : void
+  + archiveProject() : void
+}
+class Team as "Team\n(Équipe)" {
+  + teamId : UUID <<PK>>
+  + projectId : UUID <<FK>>
+  + name : String
+  + memberIds : Set<UUID>
+}
+class Task as "Task\n(Tâche)" {
+  + taskId : UUID <<PK>>
+  + projectId : UUID <<FK>>
+  + assigneeId : UUID
+  + title : String
+  + description : String
+  + status : TaskStatus = TO_DO
+  + updateStatus(newStatus) : void
+}
+class Milestone as "Milestone\n(Jalon)" {
+  + milestoneId : UUID <<PK>>
+  + projectId : UUID <<FK>>
+  + label : String
+  + dueDate : LocalDate
+  + reachedAt : LocalDate [0..1]
+}
+class Assignment as "Assignment\n(Affectation)" {
+  + assignmentId : UUID <<PK>>
+  + projectId : UUID <<FK>>
+  + apprenticeId : UUID <<FK>>
+  + role : String
+  + assignmentRate : Integer
+  + startDate : LocalDate
+  + endDate : LocalDate
+  + status : AssignmentStatus = PROPOSED
+  + detectConflicts(events, milestones) : List<String>
+}
+class Resource as "Resource\n(Ressource & architecture)" {
+  + resourceId : UUID <<PK>>
+  + projectId : UUID <<FK>>
+  + name : String
+  + type : ResourceType
+  + description : String
+}
+class GitHubRepository as "GitHubRepository\n(Dépôt GitHub)" {
+  + repositoryId : UUID <<PK>>
+  + projectId : UUID <<FK>>
+  + repositoryName : String
+  + url : String
+}
+class Meeting as "Meeting\n(Réunion)" {
+  + meetingId : String <<PK>>
+  + projectId : UUID <<FK>>
+  + subject : String
+  + startAt : LocalDateTime
+  + durationMinutes : Integer
+  + participantIds : List<UUID>
+}
+class Document {
+  + documentId : String <<PK>>
+  + projectId : UUID <<FK>>
+  + meetingId : String
+  + title : String
+  + type : DocumentType
+  + version : Integer = 1
+  + blobUrl : String
+}
+class Appraisal as "Appraisal\n(Appréciation)" {
+  + appraisalId : UUID <<PK>>
+  + apprenticeId : UUID <<FK>>
+  + evaluatorId : UUID <<FK>>
+  + projectId : UUID <<FK, Opt>>
+  + period : String
+  + criterionScores : Map<String, String>
+  + comment : Text
+  + status : AppraisalStatus = DRAFT
+  + submit() : void
+}
+class AppraisalSummary as "AppraisalSummary\n(Fiche de synthèse)" {
+  + summaryId : UUID <<PK>>
+  + apprenticeId : UUID <<FK>>
+  + validatedByMaster : Boolean = false
+  + sentToSchool : Boolean = false
+}
+class SkillGrid as "SkillGrid\n(Grille de compétences)" {
+  + skillGridId : UUID <<PK>>
+  + label : String
+  + levels : List<String>
+}
+class Criterion as "Criterion\n(Critère)" {
+  + criterionId : UUID <<PK>>
+  + skillGridId : UUID <<FK>>
+  + label : String
+  + levels : List<String>
+}
+class Notification {
+  + notificationId : String <<PK>>
+  + recipientId : UUID <<FK>>
+  + eventType : String
+  + message : String
+  + read : Boolean = false
+}
+
+enum Role {
+  ADMIN
+  HR
+  MANAGEMENT
+  PROJECT_MANAGER
+  APPRENTICE
+  MASTER
+  COLLABORATOR
+  SCHOOL
+}
+enum ProjectStatus {
+  DRAFT
+  IN_PROGRESS
+  SUSPENDED
+  CLOSED
+  ARCHIVED
+}
+enum VisibilityLevel {
+  INTERNAL_PUBLIC
+  RESTRICTED
+  CONFIDENTIAL
+}
+enum TaskStatus {
+  TO_DO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+enum AssignmentStatus {
+  PROPOSED
+  VALIDATED
+  REJECTED
+  ENDED
+}
+enum AppraisalStatus {
+  DRAFT
+  SUBMITTED
+  VALIDATED
+}
+enum CalendarEventType {
+  CLASS
+  EXAM
+  COMPANY_PERIOD
+  UNAVAILABILITY
+}
+enum SchoolContactPosition {
+  WORK_STUDY_MANAGER
+  ACADEMIC_TUTOR
+  REGISTRAR
+}
+enum ResourceType {
+  SERVER
+  ENVIRONMENT
+  CLOUD_SERVICE
+  LICENSE
+  ARCHITECTURE_DIAGRAM
+}
+enum DocumentType {
+  AGENDA
+  MINUTES
+  DELIVERABLE
+  PROJECT_SHEET
+  PROGRESS_REPORT
+}
+
+' Héritage
+Employee --|> User
+SchoolContact --|> User
+Apprentice --|> Employee
+ApprenticeshipMaster --|> Employee
+
+' Apprentis & alternance
+Company "1" *-- "1..*" Employee : emploie
+ApprenticeshipMaster "1" -- "0..*" Apprentice : encadre
+School "1" -- "0..*" Apprentice : inscrit
+School "1" *-- "1..*" SchoolContact : contacts
+Apprentice "1" *-- "0..*" CalendarEvent : calendrier
+
+' Projets
+Company "1" -- "0..*" Project : porte
+Employee "1" -- "0..*" Project : dirige (projectManagerId)
+Project "1" *-- "1..*" Team : réalisé par
+Employee "1..*" -- "0..*" Team : memberIds
+Project "1" *-- "0..*" Task : découpé en
+Project "1" *-- "0..*" Milestone : rythmé par
+Project "1" *-- "0..*" Assignment
+Apprentice "1" -- "0..*" Assignment : affecté (Apprentice-Project)
+
+' Ressources, réunions et documents
+Project "1" *-- "0..*" Resource : mobilise
+Project "1" *-- "0..*" GitHubRepository : lié à
+Project "1" -- "0..*" Meeting : concerne
+Project "1" *-- "0..*" Document : contient
+Meeting "0..1" -- "0..*" Document : rattache (AGENDA, MINUTES)
+Meeting o-- "2..*" Employee : participantIds
+
+' Appréciations
+Apprentice "1" -- "0..*" Appraisal : concerne
+Employee "1" -- "0..*" Appraisal : rédige (evaluator)
+Project "0..1" -- "0..*" Appraisal : concerne (projectId)
+Apprentice "1" -- "0..*" AppraisalSummary : synthèse
+AppraisalSummary o-- "1..*" Appraisal : agrège
+Appraisal "0..*" --> "1" SkillGrid : s'appuie sur
+SkillGrid "1" *-- "1..*" Criterion : contient
+
+' Notifications
+User "1" -- "0..*" Notification : reçoit
+@enduml

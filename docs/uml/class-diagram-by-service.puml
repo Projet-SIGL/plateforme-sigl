@@ -1,0 +1,224 @@
+@startuml class-diagram-by-service
+title Découpage du diagramme de classes par microservice (Database per Service)
+skinparam dpi 150
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+
+package "Service Réunions & documents [MongoDB + MinIO/Blob]" #E0F7FA {
+  class Meeting as "Meeting\n(Réunion)" {
+    + meetingId : String <<PK>>
+    + projectId : UUID <<Ref Project>>
+    + subject : String
+    + startAt : LocalDateTime
+    + durationMinutes : Integer
+    + participantIds : List<UUID> <<Ref Employee>>
+  }
+  class Document {
+    + documentId : String <<PK>>
+    + projectId : UUID <<Ref Project>>
+    + meetingId : String <<Opt>>
+    + title : String
+    + type : DocumentType
+    + version : Integer
+    + blobUrl : String
+  }
+  Meeting "0..1" -- "0..*" Document
+}
+
+package "Service Ressources & architecture [PostgreSQL]" #FFF3E0 {
+  class Resource as "Resource\n(Ressource & architecture)" {
+    + resourceId : UUID <<PK>>
+    + projectId : UUID <<Ref Project>>
+    + name : String
+    + type : ResourceType
+    + description : String
+  }
+  class GitHubRepository as "GitHubRepository\n(Dépôt GitHub)" {
+    + repositoryId : UUID <<PK>>
+    + projectId : UUID <<Ref Project>>
+    + repositoryName : String
+    + url : String
+  }
+}
+
+package "Service Appréciations [PostgreSQL]" #FCE4EC {
+  class AppraisalSummary as "AppraisalSummary\n(Fiche de synthèse)" {
+    + summaryId : UUID <<PK>>
+    + apprenticeId : UUID <<Ref Apprentice>>
+    + validatedByMaster : Boolean
+    + sentToSchool : Boolean
+  }
+  class Appraisal as "Appraisal\n(Appréciation)" {
+    + appraisalId : UUID <<PK>>
+    + apprenticeId : UUID <<Ref Apprentice>>
+    + evaluatorId : UUID <<Ref Employee>>
+    + projectId : UUID <<Ref Project, Opt>>
+    + period : String
+    + criterionScores : Map<String, String>
+    + comment : Text
+    + status : AppraisalStatus
+  }
+  class SkillGrid as "SkillGrid\n(Grille)" {
+    + skillGridId : UUID <<PK>>
+    + label : String
+    + levels : List<String>
+  }
+  class Criterion as "Criterion\n(Critère)" {
+    + criterionId : UUID <<PK>>
+    + skillGridId : UUID <<FK>>
+    + label : String
+    + levels : List<String>
+  }
+  AppraisalSummary "1" o-- "1..*" Appraisal
+  Appraisal "*" --> "1" SkillGrid
+  SkillGrid "1" *-- "1..*" Criterion
+}
+
+package "Service Projets [PostgreSQL]" #E8F5E9 {
+  class Project as "Project\n(Projet)" {
+    + projectId : UUID <<PK>>
+    + name : String <<unique>>
+    + description : String
+    + client : String
+    + projectManagerId : UUID <<Ref Employee>>
+    + startDate : LocalDate
+    + endDate : LocalDate
+    + visibilityLevel : VisibilityLevel
+    + authorizedUserIds : Set<UUID> <<Ref User>>
+    + status : ProjectStatus
+  }
+  class Team as "Team\n(Équipe)" {
+    + teamId : UUID <<PK>>
+    + projectId : UUID <<FK>>
+    + name : String
+    + memberIds : Set<UUID> <<Ref Employee>>
+  }
+  class Assignment as "Assignment\n(Affectation)" {
+    + assignmentId : UUID <<PK>>
+    + projectId : UUID <<FK>>
+    + apprenticeId : UUID <<Ref Apprentice>>
+    + role : String
+    + assignmentRate : Integer
+    + startDate : LocalDate
+    + endDate : LocalDate
+    + status : AssignmentStatus
+  }
+  class Task as "Task\n(Tâche)" {
+    + taskId : UUID <<PK>>
+    + projectId : UUID <<FK>>
+    + assigneeId : UUID <<Ref Employee>>
+    + title : String
+    + description : String
+    + status : TaskStatus
+  }
+  class Milestone as "Milestone\n(Jalon)" {
+    + milestoneId : UUID <<PK>>
+    + projectId : UUID <<FK>>
+    + label : String
+    + dueDate : LocalDate
+    + reachedAt : LocalDate [0..1]
+  }
+  Project "1" *-- "1..*" Team
+  Project "1" *-- "0..*" Assignment
+  Project "1" *-- "0..*" Task
+  Project "1" *-- "0..*" Milestone
+}
+
+package "Service Apprentis & alternance [PostgreSQL]" #E3F2FD {
+  class ApprenticeshipMaster as "ApprenticeshipMaster\n(Maître)" {
+    + specialty : String
+  }
+  class School as "School\n(École)" {
+    + schoolId : UUID <<PK>>
+    + name : String <<unique>>
+    + address : String
+  }
+  class Apprentice as "Apprentice\n(Apprenti)" {
+    + contractStartDate : LocalDate
+    + contractEndDate : LocalDate
+    + hostDepartment : String
+    + skills : List<String>
+    + technologies : List<String>
+    + schoolId : UUID <<FK>>
+    + masterId : UUID <<FK>>
+    + archived : Boolean
+  }
+  class Company as "Company\n(Entreprise)" {
+    + companyId : UUID <<PK>>
+    + legalName : String
+    + address : String
+  }
+  class SchoolContact as "SchoolContact\n(Contact école)" {
+    + contactId : UUID <<PK>>
+    + userId : UUID <<Ref Keycloak>>
+    + schoolId : UUID <<FK>>
+    + lastName : String
+    + firstName : String
+    + email : String <<unique>>
+    + phone : String
+    + position : SchoolContactPosition
+  }
+  class CalendarEvent as "CalendarEvent\n(Événement calendrier)" {
+    + eventId : UUID <<PK>>
+    + apprenticeId : UUID <<FK>>
+    + label : String
+    + type : CalendarEventType
+    + startAt : LocalDateTime
+    + endAt : LocalDateTime
+  }
+  class Employee as "Employee\n(Employé)" {
+    + employeeId : UUID <<PK>>
+    + userId : UUID <<Ref Keycloak>>
+    + companyId : UUID <<FK>>
+    + lastName : String
+    + firstName : String
+    + email : String <<unique>>
+    + jobTitle : String
+    + department : String
+  }
+  ApprenticeshipMaster "1" -- "0..*" Apprentice
+  School "1" -- "0..*" Apprentice
+  School "1" *-- "1..*" SchoolContact
+  Apprentice "1" *-- "0..*" CalendarEvent
+  Apprentice --|> Employee
+  ApprenticeshipMaster --|> Employee
+  Company "1" *-- "1..*" Employee
+}
+
+package "Service Notifications [MongoDB]" #FFFDE7 {
+  class Notification {
+    + notificationId : String <<PK>>
+    + recipientId : UUID <<Ref User>>
+    + eventType : String
+    + message : String
+    + read : Boolean
+  }
+}
+
+package "Keycloak (Serveur d'identité OAuth2 / OIDC)" #F3E5F5 {
+  class User as "User\n(Utilisateur)" {
+    + userId : UUID <<PK>>
+    + lastName : String
+    + firstName : String
+    + email : String <<unique>>
+    + roles : Set<Role>
+    + active : Boolean
+  }
+}
+
+' Références entre services (par identifiant, sans clé étrangère)
+Meeting ..> Project : projectId
+Document ..> Project : projectId
+Resource ..> Project : projectId
+GitHubRepository ..> Project : projectId
+Appraisal ..> Project : projectId (Opt)
+Appraisal ..> Apprentice : apprenticeId
+AppraisalSummary ..> Apprentice : apprenticeId
+Assignment ..> Apprentice : apprenticeId (REST + Event)
+Project ..> Employee : projectManagerId
+Employee ..> User : userId (JWT)
+SchoolContact ..> User : userId (JWT)
+Notification ..> User : recipientId
+@enduml
