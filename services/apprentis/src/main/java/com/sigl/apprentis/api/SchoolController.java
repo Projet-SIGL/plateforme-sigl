@@ -51,7 +51,7 @@ class SchoolController {
 
   /** Lets HR pick an existing school when registering an apprentice. */
   @GetMapping
-  @PreAuthorize("hasAnyRole('HR', 'ADMIN')")
+  @PreAuthorize("hasRole('HR')")
   List<SchoolResponse> search(@RequestParam(required = false) String recherche) {
     return service.search(recherche).stream().map(SchoolResponse::of).toList();
   }
