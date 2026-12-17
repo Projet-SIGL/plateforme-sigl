@@ -4,11 +4,20 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sigl.apprentis.application.ApprenticeService;
 import com.sigl.apprentis.domain.Apprentice;
+import com.sigl.apprentis.domain.IllegalTransitionException;
+import com.sigl.apprentis.domain.InvalidRequestException;
+import com.sigl.apprentis.domain.NotFoundException;
+import com.sigl.apprentis.domain.ServiceUnavailableException;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -65,5 +74,84 @@ class ApprenticeControllerTest {
             get("/api/apprentis")
                 .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString())).authorities(new SimpleGrantedAuthority("ROLE_HR"))))
         .andExpect(status().isOk());
+  }
+
+  private static MockHttpServletRequestBuilder assignMaster(UUID apprentice, String body) {
+    return put("/api/apprentis/{id}/maitre", apprentice).contentType(MediaType.APPLICATION_JSON).content(body);
+  }
+
+  private static String masterBody(UUID master) {
+    return "{\"userId\":\"" + master + "\"}";
+  }
+
+  @Test
+  void hrDesignatesTheMaster() throws Exception {
+    UUID master = UUID.randomUUID();
+    Apprentice alice = new Apprentice("Alice", UUID.randomUUID(), master);
+    when(service.assignMaster(eq(alice.getId()), eq(master))).thenReturn(alice);
+
+    mvc.perform(
+            assignMaster(alice.getId(), masterBody(master))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.masterId").value(master.toString()));
+  }
+
+  @Test
+  void onlyHrDesignatesTheMaster() throws Exception {
+    for (String role : new String[] {"ROLE_MASTER", "ROLE_ADMIN", "ROLE_SCHOOL", "ROLE_APPRENTICE"}) {
+      mvc.perform(
+              assignMaster(UUID.randomUUID(), masterBody(UUID.randomUUID()))
+                  .with(jwt().authorities(new SimpleGrantedAuthority(role))))
+          .andExpect(status().isForbidden());
+    }
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void theMasterAccountIsRequired() throws Exception {
+    mvc.perform(assignMaster(UUID.randomUUID(), "{}").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void aPersonWhoIsNotAnEmployeeIsABadRequest() throws Exception {
+    when(service.assignMaster(any(), any())).thenThrow(new InvalidRequestException("not a master"));
+
+    mvc.perform(
+            assignMaster(UUID.randomUUID(), masterBody(UUID.randomUUID()))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void anUnknownApprenticeIsNotFound() throws Exception {
+    when(service.assignMaster(any(), any())).thenThrow(new NotFoundException("Apprentice not found"));
+
+    mvc.perform(
+            assignMaster(UUID.randomUUID(), masterBody(UUID.randomUUID()))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void anArchivedFileIsAConflict() throws Exception {
+    when(service.assignMaster(any(), any())).thenThrow(new IllegalTransitionException("archived"));
+
+    mvc.perform(
+            assignMaster(UUID.randomUUID(), masterBody(UUID.randomUUID()))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void anUnreachableDirectoryIsServiceUnavailable() throws Exception {
+    when(service.assignMaster(any(), any())).thenThrow(new ServiceUnavailableException("down", null));
+
+    mvc.perform(
+            assignMaster(UUID.randomUUID(), masterBody(UUID.randomUUID()))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isServiceUnavailable());
   }
 }

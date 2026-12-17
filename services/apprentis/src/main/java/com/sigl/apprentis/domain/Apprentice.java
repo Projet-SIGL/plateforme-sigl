@@ -34,6 +34,18 @@ public class Apprentice {
     this.masterId = masterId;
   }
 
+  /** An apprentice has a single active master at a time: a new one replaces the previous one. */
+  public void assignMaster(UUID masterId) {
+    checkMasterCanChange();
+    this.masterId = masterId;
+  }
+
+  public void checkMasterCanChange() {
+    if (archived) {
+      throw new IllegalTransitionException("An archived apprentice file cannot change master");
+    }
+  }
+
   public UUID getId() {
     return id;
   }
