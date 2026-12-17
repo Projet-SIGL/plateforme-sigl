@@ -89,10 +89,13 @@ describe('SchoolPicker', () => {
     renderPicker();
 
     typeInPicker('ese');
+    // The search is sent once typing pauses (SEARCH_DELAY_MS).
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain('http://gateway.test/api/ecoles?recherche=ese'),
+    );
     fireEvent.click(await screen.findByRole('option', { name: 'ESEO' }));
 
     expect(selected).toEqual(ESEO);
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain('http://gateway.test/api/ecoles?recherche=ese');
     expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
   });
 

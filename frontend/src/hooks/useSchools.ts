@@ -2,6 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ApiError } from '../services/api/apiClient';
 import type { NewSchool, School } from '../types/school';
 import { useApiClient } from './useApiClient';
+import { useDebouncedValue } from './useDebouncedValue';
+
+/** Pause in typing before the search is sent, to avoid one request per key stroke. */
+export const SEARCH_DELAY_MS = 300;
 
 /** Relative to `VITE_API_BASE_URL`, which already ends with the gateway's `/api` prefix. */
 export function schoolsPath(search: string): string {
@@ -12,7 +16,7 @@ export function schoolsPath(search: string): string {
 /** Schools whose name contains the text, in alphabetical order (story R02, HR). */
 export function useSchools(search: string) {
   const request = useApiClient();
-  const text = search.trim();
+  const text = useDebouncedValue(search.trim(), SEARCH_DELAY_MS);
   return useQuery({
     queryKey: ['ecoles', text],
     queryFn: () => request<School[]>(schoolsPath(text)),

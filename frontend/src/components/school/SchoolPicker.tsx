@@ -52,6 +52,7 @@ export function SchoolPicker({ value, onChange, required, helperText, error }: S
         filterOptions={(available) => {
           // MUI hides the typed text from `state` right after the list opens: read the field.
           const typed = inputValue.trim();
+          // Same rule as the service's unique index on lower(trim(name)) (V6): keep both aligned.
           const exists = available.some(
             (option) => !isNewSchoolOption(option) && option.name.toLowerCase() === typed.toLowerCase(),
           );
