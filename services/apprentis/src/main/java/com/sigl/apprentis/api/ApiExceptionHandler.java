@@ -6,6 +6,7 @@ import com.sigl.apprentis.domain.IllegalTransitionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.ServiceUnavailableException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -43,6 +44,12 @@ class ApiExceptionHandler {
   @ExceptionHandler(AlreadyExistsException.class)
   ProblemDetail alreadyExists(AlreadyExistsException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+  }
+
+  /** A unique index refused a row that a concurrent request created first. */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ProblemDetail integrity(DataIntegrityViolationException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The request conflicts with existing data");
   }
 
   @ExceptionHandler(ServiceUnavailableException.class)

@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -143,6 +144,19 @@ class SchoolContactControllerTest {
   @Test
   void aDuplicateContactIsAConflict() throws Exception {
     when(service.create(any(), any(), any(), any(), any(), any())).thenThrow(new AlreadyExistsException("exists"));
+
+    mvc.perform(
+            post("/api/ecoles/{s}/contacts", school)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(newContact(UUID.randomUUID(), "REGISTRAR"))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void aConcurrentRegistrationOfTheSameAccountIsAConflict() throws Exception {
+    when(service.create(any(), any(), any(), any(), any(), any()))
+        .thenThrow(new DataIntegrityViolationException("school_contact_user_id_key"));
 
     mvc.perform(
             post("/api/ecoles/{s}/contacts", school)
