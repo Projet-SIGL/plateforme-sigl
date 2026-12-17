@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../services/auth/AuthContext';
 import { theme } from '../theme/theme';
+import type { EmployeeName } from '../types/employee';
 import type { ProjectDetails } from '../types/project';
 import { ProjectPage } from './ProjectPage';
 
@@ -43,8 +44,21 @@ const DETAILS: ProjectDetails = {
   ],
 };
 
-function stubGateway(response: () => Response) {
-  const fetchMock = vi.fn(async () => response());
+/** Sorted by last name, as the Apprentis service sends them; col-003 has no account any more. */
+const NAMES: EmployeeName[] = [
+  { userId: 'ap-001', firstName: 'Antoine', lastName: 'Apprenti' },
+  { userId: 'pm-001', firstName: 'Camille', lastName: 'Chef' },
+  { userId: 'col-002', firstName: 'Colin', lastName: 'Collaborateur' },
+];
+
+type Route = (url: string) => Response | Promise<Response>;
+
+/** Answers the project call and the name lookup; each test may replace either one. */
+function stubGateway(project: Route = () => Response.json(DETAILS), names: Route = () => Response.json(NAMES)) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    return url.includes('/employes?') ? names(url) : project(url);
+  });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -73,19 +87,30 @@ afterEach(() => {
 
 describe('ProjectPage', () => {
   it('loads the project through the gateway with the user token', async () => {
-    const fetchMock = stubGateway(() => Response.json(DETAILS));
+    const fetchMock = stubGateway();
 
     renderPage();
 
     await screen.findByRole('heading', { level: 1, name: 'Refonte du portail RH' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`http://gateway.test/api/projets/${PROJECT_ID}`);
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-1');
   });
 
+  it('reads the manager and every member name in one call, each id once', async () => {
+    const fetchMock = stubGateway();
+
+    renderPage();
+
+    await screen.findByText('Camille Chef');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe('http://gateway.test/api/employes?userIds=ap-001,col-002,col-003,pm-001');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-1');
+  });
+
   it('shows the project header, manager, teams with members and milestones', async () => {
-    stubGateway(() => Response.json(DETAILS));
+    stubGateway();
 
     renderPage();
 
@@ -95,13 +120,20 @@ describe('ProjectPage', () => {
     expect(screen.getByText(/du 4 janvier 2027 au 30 juin 2027/)).toBeInTheDocument();
 
     const manager = screen.getByRole('region', { name: 'Chef de projet' });
-    expect(within(manager).getByText('Identifiant du compte : pm-001')).toBeInTheDocument();
+    expect(await within(manager).findByText('Camille Chef')).toBeInTheDocument();
 
     const teams = screen.getByRole('region', { name: 'Équipes' });
-    expect(within(teams).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Front2 membres',
-      'Back1 membre',
+    expect(within(teams).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Front', 'Back']);
+    expect(within(teams).getByText('2 membres')).toBeInTheDocument();
+    expect(within(teams).getByText('1 membre')).toBeInTheDocument();
+    const front = within(teams).getByRole('list', { name: 'Membres de Front' });
+    expect(within(front).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Antoine Apprenti',
+      'Colin Collaborateur',
     ]);
+    const back = within(teams).getByRole('list', { name: 'Membres de Back' });
+    expect(within(back).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1 compte introuvable']);
+    expect(screen.queryByText(/pm-001|ap-001|col-00/)).not.toBeInTheDocument();
 
     const milestones = screen.getByRole('region', { name: 'Jalons' });
     const items = within(milestones).getAllByRole('listitem');
@@ -118,6 +150,27 @@ describe('ProjectPage', () => {
 
     expect(await screen.findByText('Aucune équipe pour le moment.')).toBeInTheDocument();
     expect(screen.getByText('Aucun jalon pour le moment.')).toBeInTheDocument();
+  });
+
+  it('keeps the member counts and hides every id when the names cannot be loaded', async () => {
+    stubGateway(undefined, () => new Response(null, { status: 503 }));
+
+    renderPage();
+
+    expect(await screen.findByText(/Les noms des membres n’ont pas pu être chargés/)).toBeInTheDocument();
+    expect(screen.getByText('Nom indisponible')).toBeInTheDocument();
+    expect(screen.getByText('2 membres')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: /Membres de/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/pm-001|ap-001|col-00/)).not.toBeInTheDocument();
+  });
+
+  it('shows placeholders while the names load', async () => {
+    stubGateway(undefined, () => new Promise<Response>(() => undefined));
+
+    renderPage();
+
+    expect(await screen.findByLabelText('Chargement du chef de projet')).toBeInTheDocument();
+    expect(screen.getByLabelText('Chargement des membres de Front')).toBeInTheDocument();
   });
 
   it('refuses access without showing any project data when the service answers 403 (R7, R8)', async () => {
@@ -148,7 +201,7 @@ describe('ProjectPage', () => {
   });
 
   it('shows a progress indicator while the project loads', () => {
-    stubGateway(() => Response.json(DETAILS));
+    stubGateway();
 
     renderPage();
 
