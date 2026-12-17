@@ -9,6 +9,9 @@ import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,22 +40,22 @@ class CalendarController {
   }
 
   @GetMapping
-  @PreAuthorize("hasAnyRole('HR', 'ADMIN', 'MANAGEMENT', 'PROJECT_MANAGER', 'MASTER')")
-  List<PeriodResponse> list(@PathVariable UUID apprenticeId) {
-    return service.list(apprenticeId).stream().map(PeriodResponse::of).toList();
+  @PreAuthorize("hasAnyRole('HR', 'PROJECT_MANAGER', 'MASTER', 'SCHOOL')")
+  List<PeriodResponse> list(
+      Authentication auth, @AuthenticationPrincipal Jwt jwt, @PathVariable UUID apprenticeId) {
+    return service.list(ViewerFactory.of(auth, jwt), apprenticeId).stream().map(PeriodResponse::of).toList();
   }
 
-  @PostMapping("/periodes")
+  @PostMapping("/evenements")
   @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('HR', 'ADMIN')")
+  @PreAuthorize("hasRole('HR')")
   PeriodResponse add(@PathVariable UUID apprenticeId, @RequestBody PeriodRequest body) {
     return PeriodResponse.of(
         service.addPresencePeriod(apprenticeId, body.type(), body.start(), body.end()));
   }
 
   @PostMapping(value = "/import", consumes = {"text/csv", "text/plain", "text/calendar"})
-  @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('HR', 'ADMIN')")
+  @PreAuthorize("hasRole('HR')")
   List<PeriodResponse> importFile(
       @PathVariable UUID apprenticeId,
       @RequestHeader(HttpHeaders.CONTENT_TYPE) String contentType,

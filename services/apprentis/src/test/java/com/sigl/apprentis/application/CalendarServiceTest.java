@@ -8,6 +8,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sigl.apprentis.domain.CalendarPeriod;
+import com.sigl.apprentis.domain.ForbiddenActionException;
+import com.sigl.apprentis.domain.Apprentice;
+import com.sigl.apprentis.application.ApprenticeService.Viewer;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.PeriodType;
@@ -15,6 +18,7 @@ import com.sigl.apprentis.infrastructure.ApprenticeRepository;
 import com.sigl.apprentis.infrastructure.CalendarPeriodRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,9 +46,38 @@ class CalendarServiceTest {
 
   @Test
   void unknownApprenticeIsNotFound() {
-    when(apprentices.existsById(apprentice)).thenReturn(false);
+    when(apprentices.findById(apprentice)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.list(apprentice)).isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.list(new Viewer(false, null), apprentice))
+        .isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void aSchoolContactReadsTheCalendarOfItsOwnApprentice() {
+    UUID school = UUID.randomUUID();
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("Alice", school, UUID.randomUUID())));
+    when(periods.findByApprenticeIdOrderByStartDate(apprentice)).thenReturn(List.of());
+
+    assertThat(service.list(new Viewer(true, school), apprentice)).isEmpty();
+  }
+
+  @Test
+  void aSchoolContactCannotReadAnotherSchoolsApprentice() {
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("Alice", UUID.randomUUID(), UUID.randomUUID())));
+
+    assertThatThrownBy(() -> service.list(new Viewer(true, UUID.randomUUID()), apprentice))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void aSchoolContactWithoutSchoolIsRefused() {
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("Alice", UUID.randomUUID(), UUID.randomUUID())));
+
+    assertThatThrownBy(() -> service.list(new Viewer(true, null), apprentice))
+        .isInstanceOf(ForbiddenActionException.class);
   }
 
   @Test
