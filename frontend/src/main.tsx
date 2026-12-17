@@ -6,9 +6,9 @@ import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import { CssBaseline, ThemeProvider } from '@mui/material';
+import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { AppProviders } from './AppProviders';
-import { createQueryClient } from './services/api/queryClient';
 import { createKeycloakClient } from './services/auth/keycloakClient';
 import { theme } from './theme/theme';
 
@@ -19,17 +19,16 @@ if (!rootElement) {
 
 // Created once, outside React, so that re-renders and StrictMode never create a second instance.
 const keycloak = createKeycloakClient();
-const queryClient = createQueryClient(() => {
-  keycloak.login().catch((error: unknown) => console.error('Keycloak login redirect failed', error));
-});
 
 createRoot(rootElement).render(
   <StrictMode>
-    <AppProviders keycloak={keycloak} queryClient={queryClient}>
+    <AppProviders keycloak={keycloak}>
       {/* defaultMode="system" follows the operating system's light or dark preference. */}
       <ThemeProvider theme={theme} defaultMode="system">
         <CssBaseline />
-        <App />
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
       </ThemeProvider>
     </AppProviders>
   </StrictMode>,

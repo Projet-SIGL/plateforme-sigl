@@ -7,6 +7,7 @@ import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.IllegalTransitionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
+import com.sigl.apprentis.domain.ServiceUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -36,6 +37,11 @@ class ApiExceptionHandlerTest {
     void conflict() {
       throw new IllegalTransitionException("conflict");
     }
+
+    @GetMapping("/unavailable")
+    void unavailable() {
+      throw new ServiceUnavailableException("unavailable", new RuntimeException());
+    }
   }
 
   private final MockMvc mvc =
@@ -47,5 +53,6 @@ class ApiExceptionHandlerTest {
     mvc.perform(get("/forbidden")).andExpect(status().isForbidden());
     mvc.perform(get("/missing")).andExpect(status().isNotFound());
     mvc.perform(get("/conflict")).andExpect(status().isConflict());
+    mvc.perform(get("/unavailable")).andExpect(status().isServiceUnavailable());
   }
 }
