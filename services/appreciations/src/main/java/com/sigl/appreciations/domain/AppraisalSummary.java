@@ -66,6 +66,17 @@ public class AppraisalSummary {
     return summary;
   }
 
+  /** Only the apprentice's assigned master validates, once. */
+  public void validate(UUID actorId, UUID assignedMasterId) {
+    if (!actorId.equals(assignedMasterId)) {
+      throw new ForbiddenActionException("Only the master assigned to the apprentice can validate");
+    }
+    if (validatedByMaster) {
+      throw new IllegalTransitionException("The summary is already validated");
+    }
+    validatedByMaster = true;
+  }
+
   /** Rule R9: a summary is transmitted to the school only once the master has validated it. */
   public void markSent() {
     if (!validatedByMaster) {

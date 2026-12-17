@@ -73,4 +73,10 @@ class AppraisalController {
   AppraisalResponse submit(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
     return AppraisalResponse.of(service.submit(UUID.fromString(jwt.getSubject()), id));
   }
+
+  @PostMapping("/{id}/correction")
+  @PreAuthorize("hasRole('MASTER')")
+  AppraisalResponse requestCorrection(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    return AppraisalResponse.of(service.requestCorrection(UUID.fromString(jwt.getSubject()), id));
+  }
 }

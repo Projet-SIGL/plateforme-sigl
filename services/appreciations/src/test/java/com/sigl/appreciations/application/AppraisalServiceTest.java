@@ -34,6 +34,7 @@ class AppraisalServiceTest {
   @Mock AppraisalRepository appraisals;
   @Mock CriterionRepository criteria;
   @Mock SupervisionPort supervision;
+  @Mock ApprenticeReferencePort references;
 
   private AppraisalService service;
   private final UUID author = UUID.randomUUID();
@@ -43,7 +44,7 @@ class AppraisalServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new AppraisalService(appraisals, criteria, supervision);
+    service = new AppraisalService(appraisals, criteria, supervision, references);
     when(appraisals.save(any(Appraisal.class))).thenAnswer(i -> i.getArgument(0));
     when(criteria.findByActiveTrue()).thenReturn(List.of(teamwork));
   }
@@ -106,5 +107,37 @@ class AppraisalServiceTest {
     when(appraisals.findById(unknown)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.submit(author, unknown)).isInstanceOf(NotFoundException.class);
+  }
+
+  private Appraisal submitted() {
+    Appraisal appraisal = Appraisal.draft(apprentice, project, author, "2030-S1");
+    appraisal.replaceScores(Map.of(teamwork.getId(), 4));
+    appraisal.submit(author, Map.of(teamwork.getId(), teamwork));
+    when(appraisals.findById(appraisal.getId())).thenReturn(java.util.Optional.of(appraisal));
+    return appraisal;
+  }
+
+  @Test
+  void theAssignedMasterSendsASubmittedAppraisalBackToDraft() {
+    UUID master = UUID.randomUUID();
+    when(references.referencesOf(apprentice))
+        .thenReturn(new ApprenticeReferencePort.References(master, UUID.randomUUID()));
+    Appraisal appraisal = submitted();
+
+    service.requestCorrection(master, appraisal.getId());
+
+    assertThat(appraisal.getStatus()).isEqualTo(AppraisalStatus.DRAFT);
+  }
+
+  @Test
+  void anotherMasterCannotRequestACorrection() {
+    when(references.referencesOf(apprentice))
+        .thenReturn(
+            new ApprenticeReferencePort.References(UUID.randomUUID(), UUID.randomUUID()));
+    Appraisal appraisal = submitted();
+
+    assertThatThrownBy(() -> service.requestCorrection(UUID.randomUUID(), appraisal.getId()))
+        .isInstanceOf(ForbiddenActionException.class);
+    assertThat(appraisal.getStatus()).isEqualTo(AppraisalStatus.SUBMITTED);
   }
 }

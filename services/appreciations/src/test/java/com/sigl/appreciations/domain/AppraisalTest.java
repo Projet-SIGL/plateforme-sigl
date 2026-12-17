@@ -71,4 +71,37 @@ class AppraisalTest {
     assertThatThrownBy(() -> appraisal.submit(author, Map.of()))
         .isInstanceOf(InvalidAppraisalException.class);
   }
+
+  @Test
+  void validationNeedsASubmittedAppraisal() {
+    assertThatThrownBy(appraisal::validate).isInstanceOf(IllegalTransitionException.class);
+  }
+
+  @Test
+  void correctionSendsASubmittedAppraisalBackToDraft() {
+    appraisal.submit(author, submitReady());
+    appraisal.requestCorrection();
+
+    assertThat(appraisal.getStatus()).isEqualTo(AppraisalStatus.DRAFT);
+  }
+
+  @Test
+  void correctionIsRefusedOnADraft() {
+    assertThatThrownBy(appraisal::requestCorrection).isInstanceOf(IllegalTransitionException.class);
+  }
+
+  @Test
+  void aValidatedAppraisalCannotBeSentBackNorValidatedAgain() {
+    appraisal.submit(author, submitReady());
+    appraisal.validate();
+
+    assertThat(appraisal.getStatus()).isEqualTo(AppraisalStatus.VALIDATED);
+    assertThatThrownBy(appraisal::validate).isInstanceOf(IllegalTransitionException.class);
+    assertThatThrownBy(appraisal::requestCorrection).isInstanceOf(IllegalTransitionException.class);
+  }
+
+  private Map<UUID, Criterion> submitReady() {
+    appraisal.replaceScores(Map.of(teamwork.getId(), 4, rigor.getId(), 3));
+    return grid;
+  }
 }
