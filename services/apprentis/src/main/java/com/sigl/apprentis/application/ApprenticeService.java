@@ -55,6 +55,8 @@ public class ApprenticeService {
         apprentices
             .findById(apprenticeId)
             .orElseThrow(() -> new NotFoundException("Apprentice not found"));
+    // Before the Keycloak call: an archived file is refused even when Keycloak does not answer.
+    apprentice.checkMasterCanChange();
     boolean isMaster =
         directory.realmRolesOf(masterUserId).map(roles -> roles.contains(MASTER_ROLE)).orElse(false);
     if (!isMaster) {
