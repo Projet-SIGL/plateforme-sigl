@@ -86,6 +86,11 @@ public class Project {
     return status == ProjectStatus.CLOSED || status == ProjectStatus.ARCHIVED;
   }
 
+  /** Rule R2: the project period includes both its start and end dates. */
+  public boolean covers(LocalDate date) {
+    return !date.isBefore(startDate) && !date.isAfter(endDate);
+  }
+
   public boolean isManagedBy(UUID userId) {
     return managerId.equals(userId);
   }
