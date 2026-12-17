@@ -4,6 +4,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -44,8 +45,17 @@ public class SecurityConfig {
     static final String[] ROLES_WITH_PROJECT_ACCESS = {
             "ADMIN", "HR", "MANAGEMENT", "PROJECT_MANAGER", "APPRENTICE", "MASTER", "COLLABORATOR"};
 
+    /**
+     * Swagger UI and the OpenAPI documents of the services (T05). Public when turned on. When
+     * turned off, {@code ApiDocsDisabledFilter} answers 404 before this chain, and this chain
+     * still denies them in case a request gets past the filter.
+     */
+    public static final String[] API_DOCS_PATHS = {
+            "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**", "/v3/api-docs/**"};
+
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    SecurityWebFilterChain securityWebFilterChain(
+            ServerHttpSecurity http, @Value("${sigl.api-docs.enabled:false}") boolean apiDocsEnabled) {
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(new RealmRolesConverter());
 
@@ -59,14 +69,21 @@ public class SecurityConfig {
                 // Stateless bearer-token API: no session cookie, so no CSRF token to protect.
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .cors(withDefaults())
-                .authorizeExchange(exchanges -> exchanges
-                        .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        // Service-to-service routes (Part 2 §4) are never exposed to the client.
-                        .pathMatchers("/internal/**").denyAll()
-                        .pathMatchers(PROJECT_CONTENT_PATHS).hasAnyRole(ROLES_WITH_PROJECT_ACCESS)
-                        .pathMatchers("/api/**").authenticated()
-                        .anyExchange().denyAll())
+                .authorizeExchange(exchanges -> {
+                    exchanges
+                            .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                            .pathMatchers("/actuator/health", "/actuator/health/**").permitAll();
+                    // Turned off, the documentation paths fall to the final denyAll.
+                    if (apiDocsEnabled) {
+                        exchanges.pathMatchers(API_DOCS_PATHS).permitAll();
+                    }
+                    exchanges
+                            // Service-to-service routes (Part 2 §4) are never exposed to the client.
+                            .pathMatchers("/internal/**").denyAll()
+                            .pathMatchers(PROJECT_CONTENT_PATHS).hasAnyRole(ROLES_WITH_PROJECT_ACCESS)
+                            .pathMatchers("/api/**").authenticated()
+                            .anyExchange().denyAll();
+                })
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(
                                 new ReactiveJwtAuthenticationConverterAdapter(jwtConverter)))

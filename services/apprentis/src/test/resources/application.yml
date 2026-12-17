@@ -1,0 +1,23 @@
+# Test configuration: no real Keycloak or database is contacted by unit and web tests.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/test
+    username: test
+    password: test
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost/issuer
+
+sigl:
+  keycloak:
+    admin-users-uri: http://localhost/admin/realms/sigl/users
+  service-account:
+    token-uri: http://localhost/token
+    client-id: sigl-apprentis
+    client-secret: test
