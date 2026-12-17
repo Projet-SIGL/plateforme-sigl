@@ -72,4 +72,28 @@ class SkillGridControllerTest {
                 .content("{\"criteria\":[]}"))
         .andExpect(status().isBadRequest());
   }
+
+  private org.springframework.test.web.servlet.ResultActions putAsAdmin(String body) throws Exception {
+    return mvc.perform(
+        put("/api/grilles")
+            .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  @Test
+  void rejectsACriterionWithoutLabel() throws Exception {
+    putAsAdmin("{\"criteria\":[{\"label\":\" \",\"maxScore\":5}]}").andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void rejectsACriterionWithoutLevels() throws Exception {
+    putAsAdmin("{\"criteria\":[{\"label\":\"Teamwork\",\"maxScore\":0}]}")
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void anonymousCallsAreRefused() throws Exception {
+    mvc.perform(get("/api/grilles")).andExpect(status().isUnauthorized());
+  }
 }
