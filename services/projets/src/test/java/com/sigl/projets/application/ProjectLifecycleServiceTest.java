@@ -115,4 +115,42 @@ class ProjectLifecycleServiceTest {
                     new Caller(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN, "x"))
         .isInstanceOf(IllegalTransitionException.class);
   }
+
+  @Test
+  void suspendingNeedsAReason() {
+
+    assertThatThrownBy(
+            () -> service.apply(new Caller(manager, false), project.getId(), ProjectAction.SUSPEND, " "))
+        .isInstanceOf(InvalidRequestException.class);
+    assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
+  }
+
+  @Test
+  void theManagerSuspendsAndResumes() {
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.SUSPEND, "budget freeze");
+    assertThat(project.getStatus()).isEqualTo(ProjectStatus.SUSPENDED);
+
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.RESUME, null);
+    assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
+  }
+
+  @Test
+  void anAdminMayReplaceTheManagerToSuspendAndResume() {
+    Caller admin = new Caller(UUID.randomUUID(), true);
+
+    service.apply(admin, project.getId(), ProjectAction.SUSPEND, "manager absent");
+    service.apply(admin, project.getId(), ProjectAction.RESUME, null);
+
+    assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
+  }
+
+  @Test
+  void anotherManagerCannotSuspend() {
+
+    assertThatThrownBy(
+            () ->
+                service.apply(
+                    new Caller(UUID.randomUUID(), false), project.getId(), ProjectAction.SUSPEND, "x"))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
 }
