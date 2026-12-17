@@ -57,6 +57,26 @@ class TeamControllerTest {
   }
 
   @Test
+  void anAdminCannotCreateATeam() throws Exception {
+    mvc.perform(
+            post("/api/projets/" + project + "/equipes")
+                .with(as("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Back-end\"}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void anAdminCannotReplaceTheMembers() throws Exception {
+    mvc.perform(
+            put("/api/projets/" + project + "/equipes/" + UUID.randomUUID() + "/membres")
+                .with(as("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"members\":[]}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void aManagerCreatesATeam() throws Exception {
     when(service.create(any(), any(), any())).thenReturn(new Team(project, "QA"));
 
