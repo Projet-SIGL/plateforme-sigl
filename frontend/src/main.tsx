@@ -1,0 +1,32 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+// MUI's default typography uses Roboto at these four weights but does not ship the font files.
+import '@fontsource/roboto/300.css';
+import '@fontsource/roboto/400.css';
+import '@fontsource/roboto/500.css';
+import '@fontsource/roboto/700.css';
+import { CssBaseline, ThemeProvider } from '@mui/material';
+import { App } from './App';
+import { AppProviders } from './AppProviders';
+import { createKeycloakClient } from './services/auth/keycloakClient';
+import { theme } from './theme/theme';
+
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error('Missing #root element in index.html');
+}
+
+// Created once, outside React, so that re-renders and StrictMode never create a second instance.
+const keycloak = createKeycloakClient();
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <AppProviders keycloak={keycloak}>
+      {/* defaultMode="system" follows the operating system's light or dark preference. */}
+      <ThemeProvider theme={theme} defaultMode="system">
+        <CssBaseline />
+        <App />
+      </ThemeProvider>
+    </AppProviders>
+  </StrictMode>,
+);
