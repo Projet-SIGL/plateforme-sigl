@@ -140,4 +140,20 @@ class AppraisalServiceTest {
         .isInstanceOf(ForbiddenActionException.class);
     assertThat(appraisal.getStatus()).isEqualTo(AppraisalStatus.SUBMITTED);
   }
+
+  @Test
+  void anApprenticeOnlySeesHisValidatedAppraisals() {
+    Appraisal validated = submitted();
+    validated.validate();
+    Appraisal pending = submitted();
+    when(appraisals.findByApprenticeId(apprentice)).thenReturn(List.of(validated, pending));
+
+    assertThat(service.listOwnValidated(apprentice, apprentice)).containsExactly(validated);
+  }
+
+  @Test
+  void anApprenticeCannotListSomeoneElsesAppraisals() {
+    assertThatThrownBy(() -> service.listOwnValidated(apprentice, UUID.randomUUID()))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
 }

@@ -1,11 +1,13 @@
 package com.sigl.appreciations.application;
 
 import com.sigl.appreciations.domain.Appraisal;
+import com.sigl.appreciations.domain.AppraisalStatus;
 import com.sigl.appreciations.domain.Criterion;
 import com.sigl.appreciations.domain.ForbiddenActionException;
 import com.sigl.appreciations.domain.NotFoundException;
 import com.sigl.appreciations.infrastructure.AppraisalRepository;
 import com.sigl.appreciations.infrastructure.CriterionRepository;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -64,6 +66,17 @@ public class AppraisalService {
             .collect(Collectors.toMap(Criterion::getId, Function.identity()));
     appraisal.submit(actorId, required);
     return appraisal;
+  }
+
+  /** An apprentice reads only their own appraisals, and only the validated ones (H-D02). */
+  @Transactional(readOnly = true)
+  public List<Appraisal> listOwnValidated(UUID apprenticeId, UUID requesterId) {
+    if (!apprenticeId.equals(requesterId)) {
+      throw new ForbiddenActionException("An apprentice only reads their own appraisals");
+    }
+    return appraisals.findByApprenticeId(apprenticeId).stream()
+        .filter(a -> a.getStatus() == AppraisalStatus.VALIDATED)
+        .toList();
   }
 
   /** The assigned master sends a SUBMITTED appraisal back to its author as a DRAFT. */
