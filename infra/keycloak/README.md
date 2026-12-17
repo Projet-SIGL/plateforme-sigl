@@ -19,6 +19,12 @@ at startup from this folder.
 - Role `INTERNAL_SERVICE`: given only to the service accounts of the microservices,
   never to a person. Each service opens `/internal/**` to this role alone, so a user
   JWT gets 403 there (RT-25). The gateway never routes `/internal/**`.
+- Client `sigl-apprentis`: confidential client, client credentials grant only (no
+  browser flow, no password grant). Its service account holds `view-users` of
+  `realm-management` and nothing else (no realm role, no write right), so it can read
+  accounts but not change them. The Apprentis service uses it for
+  `GET /api/employes?userIds=` (user names, #150) until its Employee table replicates
+  the names.
 - Client `sigl-notifications`: confidential client, client credentials grant only
   (no browser flow, no password grant). Its service account has the
   `INTERNAL_SERVICE` role; its tokens do not carry the `sigl-api` audience, so the
@@ -38,9 +44,10 @@ at startup from this folder.
   get it automatically.
 - Demo accounts share one password and are for local development only. Staging and
   production accounts are created in the admin console, with their own passwords.
-- Placeholders `${SIGL_FRONTEND_URL}`, `${SIGL_DEMO_USER_PASSWORD}` and
-  `${SIGL_NOTIFICATIONS_CLIENT_SECRET}` are replaced from environment variables at
-  import time: no password or client secret is stored in the repository.
+- Placeholders `${SIGL_FRONTEND_URL}`, `${SIGL_DEMO_USER_PASSWORD}`,
+  `${SIGL_APPRENTIS_CLIENT_SECRET}` and `${SIGL_NOTIFICATIONS_CLIENT_SECRET}` are
+  replaced from environment variables at import time: no password or client secret is
+  stored in the repository.
 
 ## Run locally
 
