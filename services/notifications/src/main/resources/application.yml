@@ -8,9 +8,20 @@ spring:
     mongodb:
       # The database name is part of the URI, e.g. mongodb://user:password@mongodb:27017/db-notifications?authSource=admin
       uri: ${MONGODB_URI}
+      # Creates the unique (eventId, recipientId) index that deduplicates redelivered events (RT-16).
+      auto-index-creation: true
   rabbitmq:
     # amqp://user:password@host:5672/vhost (RabbitMQ locally; Azure Service Bus on Azure, see Part 5)
     addresses: ${RABBITMQ_URL}
+    listener:
+      simple:
+        # A failing event is retried, then rejected without requeue: it goes to the dead-letter queue.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
   security:
     oauth2:
       resourceserver:
@@ -23,3 +34,12 @@ sigl:
     exchange: sigl.events
     # One queue per consuming service; each notification story binds the routing keys it handles.
     queue: notifications
+    # Events that still fail after the retries wait here for analysis.
+    dead-letter-queue: notifications.dlq
+  apprentices:
+    # Apprentis service, called on /internal/** with the service account (never through the gateway).
+    base-url: ${APPRENTICES_BASE_URL}
+  service-account:
+    token-uri: ${KEYCLOAK_TOKEN_URI}
+    client-id: ${SERVICE_ACCOUNT_CLIENT_ID}
+    client-secret: ${SERVICE_ACCOUNT_CLIENT_SECRET}

@@ -4,8 +4,16 @@ spring:
   data:
     mongodb:
       uri: mongodb://localhost:27017/test
+      auto-index-creation: true
   rabbitmq:
     addresses: amqp://guest:guest@localhost:5672
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 100ms
   security:
     oauth2:
       resourceserver:
@@ -16,3 +24,10 @@ sigl:
   messaging:
     exchange: sigl.events
     queue: notifications
+    dead-letter-queue: notifications.dlq
+  apprentices:
+    base-url: http://localhost/apprentis
+  service-account:
+    token-uri: http://localhost/token
+    client-id: notifications
+    client-secret: test-only
