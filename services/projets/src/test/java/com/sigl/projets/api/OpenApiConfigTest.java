@@ -8,7 +8,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
-import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
@@ -17,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpEntity;
@@ -42,7 +42,9 @@ import org.springframework.web.bind.annotation.RestController;
     classes = OpenApiConfigTest.DocumentOnly.class)
 class OpenApiConfigTest {
 
-  @SpringBootConfiguration
+  // Not @SpringBootConfiguration: slice tests of this package (@WebMvcTest) would pick it up
+  // as their configuration instead of the application, and lose their controllers.
+  @Configuration(proxyBeanMethods = false)
   @EnableAutoConfiguration(
       exclude = {
         DataSourceAutoConfiguration.class,
