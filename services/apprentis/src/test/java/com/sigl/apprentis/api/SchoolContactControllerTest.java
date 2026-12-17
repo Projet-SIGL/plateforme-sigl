@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.sigl.apprentis.application.SchoolContactService;
 import com.sigl.apprentis.domain.InvalidRequestException;
+import com.sigl.apprentis.domain.ContactPosition;
 import com.sigl.apprentis.domain.SchoolContact;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ class SchoolContactControllerTest {
   @Test
   void hrUpdatesAContact() throws Exception {
     when(service.update(any(), any(), any(), any(), any(), any()))
-        .thenReturn(new SchoolContact(school, "New", "new@school.fr", "0102"));
+        .thenReturn(new SchoolContact(school, UUID.randomUUID(), ContactPosition.REGISTRAR, "New", "new@school.fr", "0102"));
 
     mvc.perform(
             put("/api/ecoles/{s}/contacts/{c}", school, contact)

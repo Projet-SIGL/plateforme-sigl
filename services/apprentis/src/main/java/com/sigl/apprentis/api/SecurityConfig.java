@@ -29,7 +29,7 @@ public class SecurityConfig {
                 auth.requestMatchers("/actuator/health", "/v3/api-docs/**", "/swagger-ui/**")
                     .permitAll()
                     .requestMatchers("/internal/**")
-                    .denyAll()
+                    .hasRole("INTERNAL_SERVICE")
                     .anyRequest()
                     .authenticated())
         .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter())));

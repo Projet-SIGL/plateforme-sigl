@@ -9,8 +9,10 @@ import com.sigl.apprentis.application.ApprenticeService.Viewer;
 import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.InvalidRequestException;
 import com.sigl.apprentis.domain.NotFoundException;
+import com.sigl.apprentis.domain.ContactPosition;
 import com.sigl.apprentis.domain.SchoolContact;
 import com.sigl.apprentis.infrastructure.SchoolContactRepository;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +32,7 @@ class SchoolContactServiceTest {
 
   @BeforeEach
   void setUp() {
-    contact = new SchoolContact(school, "Old", "old@school.fr", null);
+    contact = new SchoolContact(school, UUID.randomUUID(), ContactPosition.REGISTRAR, "Old", "old@school.fr", null);
     service = new SchoolContactService(contacts);
   }
 
@@ -49,7 +51,7 @@ class SchoolContactServiceTest {
   @Test
   void aContactOfAnotherSchoolIsRefused() {
     UUID other = UUID.randomUUID();
-    SchoolContact foreign = new SchoolContact(other, "X", "x@other.fr", null);
+    SchoolContact foreign = new SchoolContact(other, UUID.randomUUID(), ContactPosition.REGISTRAR, "X", "x@other.fr", null);
     when(contacts.findById(foreign.getId())).thenReturn(Optional.of(foreign));
 
     assertThatThrownBy(
@@ -72,6 +74,31 @@ class SchoolContactServiceTest {
 
     assertThatThrownBy(
             () -> service.update(new Viewer(false, null), school, contact.getId(), "A", "not-an-email", null))
+        .isInstanceOf(InvalidRequestException.class);
+  }
+
+  @Test
+  void listsTheContactsOfAKnownSchool() {
+    when(contacts.schoolExists(school)).thenReturn(true);
+    when(contacts.findBySchoolIdOrderByNameAsc(school)).thenReturn(List.of(contact));
+
+    assertThat(service.contactsOf(school)).containsExactly(contact);
+  }
+
+  @Test
+  void anUnknownSchoolIsNotFound() {
+    UUID unknown = UUID.randomUUID();
+    when(contacts.schoolExists(unknown)).thenReturn(false);
+
+    assertThatThrownBy(() -> service.contactsOf(unknown)).isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void aContactNeedsAnAccountAndAPosition() {
+    assertThatThrownBy(
+            () -> new SchoolContact(school, null, ContactPosition.REGISTRAR, "A", "a@school.fr", null))
+        .isInstanceOf(InvalidRequestException.class);
+    assertThatThrownBy(() -> new SchoolContact(school, UUID.randomUUID(), null, "A", "a@school.fr", null))
         .isInstanceOf(InvalidRequestException.class);
   }
 }
