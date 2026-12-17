@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.sigl.projets.application.TeamService.Actor;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.NotFoundException;
 import com.sigl.projets.domain.Project;
@@ -46,20 +47,15 @@ class TeamServiceTest {
 
   @Test
   void theManagerCreatesATeam() {
-    Team team = service.create(new Actor(manager, false), project.getId(), "  Back-end ");
+    Team team = service.create(new Actor(manager), project.getId(), "  Back-end ");
 
     assertThat(team.getName()).isEqualTo("Back-end");
     assertThat(team.getProjectId()).isEqualTo(project.getId());
   }
 
   @Test
-  void anAdminCreatesATeamOnAnyProject() {
-    assertThat(service.create(new Actor(UUID.randomUUID(), true), project.getId(), "QA")).isNotNull();
-  }
-
-  @Test
   void anotherManagerCannot() {
-    assertThatThrownBy(() -> service.create(new Actor(UUID.randomUUID(), false), project.getId(), "QA"))
+    assertThatThrownBy(() -> service.create(new Actor(UUID.randomUUID()), project.getId(), "QA"))
         .isInstanceOf(ForbiddenActionException.class);
   }
 
@@ -67,19 +63,19 @@ class TeamServiceTest {
   void refusesADuplicateNameInTheSameProject() {
     when(teams.existsByProjectIdAndName(project.getId(), "QA")).thenReturn(true);
 
-    assertThatThrownBy(() -> service.create(new Actor(manager, false), project.getId(), "QA"))
-        .isInstanceOf(InvalidRequestException.class);
+    assertThatThrownBy(() -> service.create(new Actor(manager), project.getId(), "QA"))
+        .isInstanceOf(DuplicateResourceException.class);
   }
 
   @Test
   void refusesABlankName() {
-    assertThatThrownBy(() -> service.create(new Actor(manager, false), project.getId(), "  "))
+    assertThatThrownBy(() -> service.create(new Actor(manager), project.getId(), "  "))
         .isInstanceOf(InvalidRequestException.class);
   }
 
   @Test
   void refusesAnUnknownProject() {
-    assertThatThrownBy(() -> service.create(new Actor(manager, false), UUID.randomUUID(), "QA"))
+    assertThatThrownBy(() -> service.create(new Actor(manager), UUID.randomUUID(), "QA"))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -87,7 +83,7 @@ class TeamServiceTest {
   void aClosedProjectIsFrozen() {
     ReflectionTestUtils.setField(project, "status", com.sigl.projets.domain.ProjectStatus.CLOSED);
 
-    assertThatThrownBy(() -> service.create(new Actor(manager, false), project.getId(), "QA"))
+    assertThatThrownBy(() -> service.create(new Actor(manager), project.getId(), "QA"))
         .isInstanceOf(IllegalTransitionException.class);
   }
 
@@ -98,8 +94,8 @@ class TeamServiceTest {
     UUID alice = UUID.randomUUID();
     UUID bob = UUID.randomUUID();
 
-    service.replaceMembers(new Actor(manager, false), project.getId(), team.getId(), Set.of(alice, bob));
-    service.replaceMembers(new Actor(manager, false), project.getId(), team.getId(), Set.of(bob));
+    service.replaceMembers(new Actor(manager), project.getId(), team.getId(), Set.of(alice, bob));
+    service.replaceMembers(new Actor(manager), project.getId(), team.getId(), Set.of(bob));
 
     assertThat(team.getMemberIds()).containsExactly(bob);
   }
@@ -110,7 +106,7 @@ class TeamServiceTest {
     when(teams.findByIdAndProjectId(teamId, project.getId())).thenReturn(Optional.empty());
 
     assertThatThrownBy(
-            () -> service.replaceMembers(new Actor(manager, false), project.getId(), teamId, Set.of()))
+            () -> service.replaceMembers(new Actor(manager), project.getId(), teamId, Set.of()))
         .isInstanceOf(NotFoundException.class);
   }
 }

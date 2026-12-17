@@ -1,5 +1,6 @@
 package com.sigl.projets.application;
 
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.InvalidRequestException;
@@ -16,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TeamService {
 
-  /** The caller: user id and whether they are an administrator. */
-  public record Actor(UUID userId, boolean admin) {}
+  /** The caller. Only the project manager manages the teams (API table, part 2 section 4). */
+  public record Actor(UUID userId) {}
 
   private final ProjectRepository projects;
   private final TeamRepository teams;
@@ -32,7 +33,7 @@ public class TeamService {
     Project project = editableProject(actor, projectId);
     String clean = name == null ? "" : name.trim();
     if (teams.existsByProjectIdAndName(project.getId(), clean)) {
-      throw new InvalidRequestException("A team with this name already exists in the project");
+      throw new DuplicateResourceException("A team with this name already exists in the project");
     }
     return teams.save(new Team(project.getId(), clean));
   }
@@ -51,7 +52,7 @@ public class TeamService {
   private Project editableProject(Actor actor, UUID projectId) {
     Project project =
         projects.findById(projectId).orElseThrow(() -> new NotFoundException("Project not found"));
-    if (!actor.admin() && !project.isManagedBy(actor.userId())) {
+    if (!project.isManagedBy(actor.userId())) {
       throw new ForbiddenActionException("Only the project manager manages the teams");
     }
     if (project.isFrozen()) {

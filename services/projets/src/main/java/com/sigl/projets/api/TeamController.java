@@ -6,11 +6,11 @@ import com.sigl.projets.domain.Team;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/projets/{projectId}/equipes")
 class TeamController {
 
-  record CreateTeamRequest(@NotBlank String name) {}
+  record CreateTeamRequest(@NotBlank @Size(max = 100) String name) {}
 
   record MembersRequest(@NotNull Set<UUID> members) {}
 
@@ -41,31 +41,28 @@ class TeamController {
     this.service = service;
   }
 
-  private static Actor actor(Authentication auth, Jwt jwt) {
-    boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-    return new Actor(UUID.fromString(jwt.getSubject()), admin);
+  private static Actor actor(Jwt jwt) {
+    return new Actor(UUID.fromString(jwt.getSubject()));
   }
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('PROJECT_MANAGER', 'ADMIN')")
+  @PreAuthorize("hasRole('PROJECT_MANAGER')")
   TeamResponse create(
-      Authentication auth,
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID projectId,
       @Valid @RequestBody CreateTeamRequest request) {
-    return TeamResponse.of(service.create(actor(auth, jwt), projectId, request.name()));
+    return TeamResponse.of(service.create(actor(jwt), projectId, request.name()));
   }
 
   @PutMapping("/{teamId}/membres")
-  @PreAuthorize("hasAnyRole('PROJECT_MANAGER', 'ADMIN')")
+  @PreAuthorize("hasRole('PROJECT_MANAGER')")
   TeamResponse replaceMembers(
-      Authentication auth,
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID projectId,
       @PathVariable UUID teamId,
       @Valid @RequestBody MembersRequest request) {
     return TeamResponse.of(
-        service.replaceMembers(actor(auth, jwt), projectId, teamId, request.members()));
+        service.replaceMembers(actor(jwt), projectId, teamId, request.members()));
   }
 }
