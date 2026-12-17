@@ -23,11 +23,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(ExamController.class)
+@WebMvcTest(CalendarController.class)
 @Import({SecurityConfig.class, ApiExceptionHandler.class})
 class ExamControllerTest {
 
-  private static final String BODY = "{\"start\":\"2026-09-15\",\"end\":\"2026-09-16\"}";
+  private static final String BODY = "{\"type\":\"EXAM\",\"start\":\"2026-09-15\",\"end\":\"2026-09-16\"}";
 
   @Autowired MockMvc mvc;
   @MockBean CalendarService service;
@@ -41,7 +41,7 @@ class ExamControllerTest {
         .thenReturn(new CalendarPeriod(apprentice, PeriodType.EXAM, LocalDate.of(2026, 9, 15), LocalDate.of(2026, 9, 16)));
 
     mvc.perform(
-            post("/api/apprentis/{id}/examens", apprentice)
+            post("/api/apprentis/{id}/calendrier/evenements", apprentice)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY)
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
@@ -55,7 +55,7 @@ class ExamControllerTest {
         .thenReturn(new CalendarPeriod(apprentice, PeriodType.EXAM, LocalDate.of(2026, 9, 20), LocalDate.of(2026, 9, 22)));
 
     mvc.perform(
-            put("/api/apprentis/{id}/examens/{p}", apprentice, UUID.randomUUID())
+            put("/api/apprentis/{id}/calendrier/evenements/{p}", apprentice, UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY)
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_HR"))))
@@ -65,10 +65,26 @@ class ExamControllerTest {
   @Test
   void anApprenticeCannotEnterExams() throws Exception {
     mvc.perform(
-            post("/api/apprentis/{id}/examens", apprentice)
+            post("/api/apprentis/{id}/calendrier/evenements", apprentice)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY)
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_APPRENTICE"))))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void anAdminCannotEnterNorUpdateExams() throws Exception {
+    mvc.perform(
+            post("/api/apprentis/{id}/calendrier/evenements", apprentice)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            put("/api/apprentis/{id}/calendrier/evenements/{p}", apprentice, UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
         .andExpect(status().isForbidden());
   }
 }

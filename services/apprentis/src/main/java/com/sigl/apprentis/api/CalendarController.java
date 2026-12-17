@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -50,8 +51,21 @@ class CalendarController {
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('HR')")
   PeriodResponse add(@PathVariable UUID apprenticeId, @RequestBody PeriodRequest body) {
+    CalendarPeriod created =
+        body.type() == PeriodType.EXAM
+            ? service.addExam(apprenticeId, body.start(), body.end())
+            : service.addPresencePeriod(apprenticeId, body.type(), body.start(), body.end());
+    return PeriodResponse.of(created);
+  }
+
+  @PutMapping("/evenements/{eventId}")
+  @PreAuthorize("hasRole('HR')")
+  PeriodResponse update(
+      @PathVariable UUID apprenticeId,
+      @PathVariable UUID eventId,
+      @RequestBody PeriodRequest body) {
     return PeriodResponse.of(
-        service.addPresencePeriod(apprenticeId, body.type(), body.start(), body.end()));
+        service.updateExam(apprenticeId, eventId, body.start(), body.end()));
   }
 
   @PostMapping(value = "/import", consumes = {"text/csv", "text/plain", "text/calendar"})
