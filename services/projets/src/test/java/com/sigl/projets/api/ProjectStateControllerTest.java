@@ -41,7 +41,7 @@ class ProjectStateControllerTest {
   void returnsTheStateReturnedByTheService() throws Exception {
     Project project = new Project(UUID.randomUUID(), "Platform");
     project.apply(ProjectAction.START);
-    when(service.apply(any(), any(), any())).thenReturn(project);
+    when(service.apply(any(), any(), any(), any())).thenReturn(project);
 
     mvc.perform(
             patch("/api/projets/" + project.getId() + "/etat")
@@ -64,7 +64,7 @@ class ProjectStateControllerTest {
 
   @Test
   void aForbiddenTransitionAnswers409() throws Exception {
-    when(service.apply(any(), any(), any())).thenThrow(new IllegalTransitionException("Cannot close a project in state DRAFT"));
+    when(service.apply(any(), any(), any(), any())).thenThrow(new IllegalTransitionException("Cannot close a project in state DRAFT"));
 
     mvc.perform(
             patch("/api/projets/" + UUID.randomUUID() + "/etat")

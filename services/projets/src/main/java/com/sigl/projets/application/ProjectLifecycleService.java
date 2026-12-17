@@ -1,7 +1,7 @@
 package com.sigl.projets.application;
 
-import com.sigl.projets.application.TeamService.Actor;
 import com.sigl.projets.domain.ForbiddenActionException;
+import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.NotFoundException;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.ProjectAction;
@@ -13,17 +13,31 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectLifecycleService {
 
+  /** The caller: user id and whether they are an administrator. */
+  public record Caller(UUID userId, boolean admin) {}
+
   private final ProjectRepository projects;
 
   public ProjectLifecycleService(ProjectRepository projects) {
     this.projects = projects;
   }
 
+  /**
+   * The project manager moves the project; only an administrator reopens a closed one, and must
+   * give a reason (API table: "CP (clôturer, archiver), ADMIN (rouvrir)").
+   */
   @Transactional
-  public Project apply(Actor actor, UUID projectId, ProjectAction action) {
+  public Project apply(Caller caller, UUID projectId, ProjectAction action, String reason) {
     Project project =
         projects.findById(projectId).orElseThrow(() -> new NotFoundException("Project not found"));
-    if (!actor.admin() && !project.isManagedBy(actor.userId())) {
+    if (action == ProjectAction.REOPEN) {
+      if (!caller.admin()) {
+        throw new ForbiddenActionException("Only an administrator reopens a project");
+      }
+      if (reason == null || reason.isBlank()) {
+        throw new InvalidRequestException("A reason is required to reopen a project");
+      }
+    } else if (!project.isManagedBy(caller.userId())) {
       throw new ForbiddenActionException("Only the project manager changes the project state");
     }
     project.apply(action);

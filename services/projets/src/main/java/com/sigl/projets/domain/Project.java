@@ -43,8 +43,9 @@ public class Project {
   }
 
   /**
-   * Applies a lifecycle action of the project state diagram (Part 1 §5). Decision D05: no rule
-   * beyond the diagram, so there is no guard on open tasks and no reason is required to reopen.
+   * Applies a lifecycle action of the project state diagram (Part 1 §5). Who may reopen, and the
+   * reason it requires, is checked by the application service. The closing guard on open tasks
+   * and milestones waits for those entities (they are not in this service yet).
    */
   public void apply(ProjectAction action) {
     switch (action) {

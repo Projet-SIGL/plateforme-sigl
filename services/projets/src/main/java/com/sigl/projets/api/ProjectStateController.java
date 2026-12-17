@@ -1,7 +1,7 @@
 package com.sigl.projets.api;
 
 import com.sigl.projets.application.ProjectLifecycleService;
-import com.sigl.projets.application.TeamService.Actor;
+import com.sigl.projets.application.ProjectLifecycleService.Caller;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.ProjectAction;
 import com.sigl.projets.domain.ProjectStatus;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/projets")
 class ProjectStateController {
 
-  record StateRequest(@NotNull ProjectAction action) {}
+  record StateRequest(@NotNull ProjectAction action, String reason) {}
 
   record StateResponse(UUID id, ProjectStatus status) {}
 
@@ -41,7 +41,8 @@ class ProjectStateController {
       @Valid @RequestBody StateRequest request) {
     boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     Project project =
-        service.apply(new Actor(UUID.fromString(jwt.getSubject()), admin), id, request.action());
+        service.apply(
+            new Caller(UUID.fromString(jwt.getSubject()), admin), id, request.action(), request.reason());
     return new StateResponse(project.getId(), project.getStatus());
   }
 }

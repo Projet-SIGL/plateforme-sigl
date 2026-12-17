@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import com.sigl.projets.application.TeamService.Actor;
+import com.sigl.projets.application.ProjectLifecycleService.Caller;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.NotFoundException;
+import com.sigl.projets.domain.InvalidRequestException;
+import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.Project;
 import com.sigl.projets.domain.ProjectAction;
 import com.sigl.projets.domain.ProjectStatus;
@@ -40,10 +42,10 @@ class ProjectLifecycleServiceTest {
 
   @Test
   void theManagerClosesThenArchives() {
-    Actor actor = new Actor(manager, false);
+    Caller actor = new Caller(manager, false);
 
-    service.apply(actor, project.getId(), ProjectAction.CLOSE);
-    service.apply(actor, project.getId(), ProjectAction.ARCHIVE);
+    service.apply(actor, project.getId(), ProjectAction.CLOSE, null);
+    service.apply(actor, project.getId(), ProjectAction.ARCHIVE, null);
 
     assertThat(project.getStatus()).isEqualTo(ProjectStatus.ARCHIVED);
   }
@@ -51,15 +53,15 @@ class ProjectLifecycleServiceTest {
   @Test
   void anotherManagerCannotChangeTheState() {
     assertThatThrownBy(
-            () -> service.apply(new Actor(UUID.randomUUID(), false), project.getId(), ProjectAction.CLOSE))
+            () -> service.apply(new Caller(UUID.randomUUID(), false), project.getId(), ProjectAction.CLOSE, null))
         .isInstanceOf(ForbiddenActionException.class);
   }
 
   @Test
   void anAdminReopensAClosedProject() {
-    service.apply(new Actor(manager, false), project.getId(), ProjectAction.CLOSE);
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.CLOSE, null);
 
-    service.apply(new Actor(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN);
+    service.apply(new Caller(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN, "audit finding");
 
     assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PROGRESS);
   }
@@ -67,7 +69,50 @@ class ProjectLifecycleServiceTest {
   @Test
   void reportsAnUnknownProject() {
     assertThatThrownBy(
-            () -> service.apply(new Actor(manager, false), UUID.randomUUID(), ProjectAction.CLOSE))
+            () -> service.apply(new Caller(manager, false), UUID.randomUUID(), ProjectAction.CLOSE, null))
         .isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void theManagerCannotReopenAClosedProject() {
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.CLOSE, null);
+
+    assertThatThrownBy(
+            () ->
+                service.apply(
+                    new Caller(manager, false), project.getId(), ProjectAction.REOPEN, "oops"))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void reopeningNeedsAReason() {
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.CLOSE, null);
+
+    assertThatThrownBy(
+            () ->
+                service.apply(
+                    new Caller(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN, " "))
+        .isInstanceOf(InvalidRequestException.class);
+  }
+
+  @Test
+  void anAdminWhoIsNotTheManagerCannotClose() {
+    assertThatThrownBy(
+            () ->
+                service.apply(
+                    new Caller(UUID.randomUUID(), true), project.getId(), ProjectAction.CLOSE, null))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
+  void anArchivedProjectCannotMoveAgain() {
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.CLOSE, null);
+    service.apply(new Caller(manager, false), project.getId(), ProjectAction.ARCHIVE, null);
+
+    assertThatThrownBy(
+            () ->
+                service.apply(
+                    new Caller(UUID.randomUUID(), true), project.getId(), ProjectAction.REOPEN, "x"))
+        .isInstanceOf(IllegalTransitionException.class);
   }
 }
