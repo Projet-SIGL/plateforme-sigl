@@ -1,6 +1,8 @@
 package com.sigl.apprentis.application;
 
 import com.sigl.apprentis.application.ApprenticeService.Viewer;
+import com.sigl.apprentis.domain.AlreadyExistsException;
+import com.sigl.apprentis.domain.ContactPosition;
 import com.sigl.apprentis.domain.ForbiddenActionException;
 import com.sigl.apprentis.domain.NotFoundException;
 import com.sigl.apprentis.domain.SchoolContact;
@@ -17,6 +19,32 @@ public class SchoolContactService {
 
   public SchoolContactService(SchoolContactRepository contacts) {
     this.contacts = contacts;
+  }
+
+  /**
+   * HR registers a contact of a school (R03). The contact signs in with an existing Keycloak
+   * account (created by an admin, A01), referenced by its id; one account and one e-mail address
+   * belong to a single contact (data dictionary).
+   */
+  @Transactional
+  public SchoolContact create(
+      UUID schoolId,
+      UUID userId,
+      ContactPosition position,
+      String name,
+      String email,
+      String phone) {
+    if (!contacts.schoolExists(schoolId)) {
+      throw new NotFoundException("School not found");
+    }
+    SchoolContact contact = new SchoolContact(schoolId, userId, position, name, email, phone);
+    if (contacts.existsByUserId(userId)) {
+      throw new AlreadyExistsException("This account is already a school contact");
+    }
+    if (contacts.existsByEmailIgnoreCase(contact.getEmail())) {
+      throw new AlreadyExistsException("A school contact already uses this e-mail address");
+    }
+    return contacts.save(contact);
   }
 
   /** HR edits any contact; a school contact only edits contacts of its own school. */

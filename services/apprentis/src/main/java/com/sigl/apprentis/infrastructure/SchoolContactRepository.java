@@ -10,6 +10,10 @@ public interface SchoolContactRepository extends JpaRepository<SchoolContact, UU
 
   List<SchoolContact> findBySchoolIdOrderByNameAsc(UUID schoolId);
 
+  boolean existsByUserId(UUID userId);
+
+  boolean existsByEmailIgnoreCase(String email);
+
   @Query(value = "SELECT EXISTS (SELECT 1 FROM school WHERE id = :schoolId)", nativeQuery = true)
   boolean schoolExists(UUID schoolId);
 }
