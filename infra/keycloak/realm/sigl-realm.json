@@ -100,10 +100,25 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": false
+    },
+    {
+      "clientId": "sigl-projets",
+      "name": "Compte de service du service Projets",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SIGL_PROJETS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false
     }
   ],
   "scopeMappings": [
-    { "client": "sigl-notifications", "roles": ["INTERNAL_SERVICE"] }
+    { "client": "sigl-notifications", "roles": ["INTERNAL_SERVICE"] },
+    { "client": "sigl-projets", "roles": ["INTERNAL_SERVICE"] }
   ],
   "clientScopeMappings": {
     "realm-management": [
@@ -121,6 +136,12 @@
       "username": "service-account-sigl-notifications",
       "enabled": true,
       "serviceAccountClientId": "sigl-notifications",
+      "realmRoles": ["INTERNAL_SERVICE"]
+    },
+    {
+      "username": "service-account-sigl-projets",
+      "enabled": true,
+      "serviceAccountClientId": "sigl-projets",
       "realmRoles": ["INTERNAL_SERVICE"]
     }
   ]
