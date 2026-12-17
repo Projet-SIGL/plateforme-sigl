@@ -3,6 +3,7 @@ package com.sigl.appreciations.api;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -132,6 +133,36 @@ class AppraisalControllerTest {
     when(service.requestCorrection(any(), any())).thenThrow(new ForbiddenActionException("no"));
 
     mvc.perform(post("/api/appreciations/" + UUID.randomUUID() + "/correction").with(as("MASTER")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void anApprenticeListsHisAppraisals() throws Exception {
+    when(service.listOwnValidated(any(), any()))
+        .thenReturn(
+            java.util.List.of(
+                Appraisal.draft(UUID.randomUUID(), UUID.randomUUID(), author, "2030-S1")));
+
+    mvc.perform(
+            get("/api/appreciations").param("apprenti", UUID.randomUUID().toString()).with(as("APPRENTICE")))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void listingIsForbiddenToEveryoneButTheApprentice() throws Exception {
+    for (String role : new String[] {"HR", "ADMIN", "MASTER", "PROJECT_MANAGER", "SCHOOL"}) {
+      mvc.perform(
+              get("/api/appreciations").param("apprenti", UUID.randomUUID().toString()).with(as(role)))
+          .andExpect(status().isForbidden());
+    }
+  }
+
+  @Test
+  void listingSomeoneElsesAppraisalsIs403() throws Exception {
+    when(service.listOwnValidated(any(), any())).thenThrow(new ForbiddenActionException("no"));
+
+    mvc.perform(
+            get("/api/appreciations").param("apprenti", UUID.randomUUID().toString()).with(as("APPRENTICE")))
         .andExpect(status().isForbidden());
   }
 }
