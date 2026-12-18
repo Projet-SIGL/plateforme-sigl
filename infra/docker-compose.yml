@@ -1,6 +1,6 @@
 # Local development stack (Part 5 of the specification).
-# For now it only holds Keycloak and its database (story U01, #31); the
-# containerization of the services is story T03 (#49).
+# For now it holds Keycloak, its database (story U01, #31) and a local mail
+# catcher (story U02, #52); the containerization of the services is story T03 (#49).
 #
 # Usage, from the repository root:
 #   cp infra/.env.example infra/.env   # then set your own values
@@ -43,6 +43,11 @@ services:
       SIGL_FRONTEND_URL: ${SIGL_FRONTEND_URL:-http://localhost:5173}
       SIGL_DEMO_USER_PASSWORD: ${SIGL_DEMO_USER_PASSWORD:?set SIGL_DEMO_USER_PASSWORD in infra/.env}
       SIGL_APPRENTIS_CLIENT_SECRET: ${SIGL_APPRENTIS_CLIENT_SECRET:?set SIGL_APPRENTIS_CLIENT_SECRET in infra/.env}
+      # Outgoing mail of the realm ("forgot password"). Locally it goes to Mailpit;
+      # staging and production point these variables at a real SMTP relay.
+      SIGL_SMTP_HOST: ${SIGL_SMTP_HOST:-mailpit}
+      SIGL_SMTP_PORT: ${SIGL_SMTP_PORT:-1025}
+      SIGL_SMTP_FROM: ${SIGL_SMTP_FROM:-no-reply@sigl.example.invalid}
     ports:
       - "8180:8080"
     volumes:
@@ -52,6 +57,15 @@ services:
     depends_on:
       postgres-keycloak:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Catches every e-mail sent locally and shows it in a web inbox: nothing leaves
+  # the machine. Local only, never staging or production.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "8025:8025"
 
 volumes:
   keycloak-db-data:
