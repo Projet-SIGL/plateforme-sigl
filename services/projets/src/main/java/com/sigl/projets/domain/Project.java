@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -90,6 +91,49 @@ public class Project {
 
   private static boolean isBlank(String value) {
     return value == null || value.isBlank();
+  }
+
+  /** Most users a project manager may authorize by name on a confidential project. */
+  public static final int MAX_AUTHORIZED_USERS = 100;
+
+  /** Story C02: only the manager of the project sets its visibility level (rule R8). */
+  public void changeVisibility(UUID requesterId, VisibilityLevel level) {
+    requireManager(requesterId);
+    if (level == null) {
+      throw new InvalidRequestException("The visibility level is required");
+    }
+    this.visibilityLevel = level;
+  }
+
+  /**
+   * Story C02, scenario 2: the manager names the users who may see the project while it is
+   * CONFIDENTIAL (rule R8). The list replaces the previous one; the manager always sees it.
+   */
+  public void authorizeByName(UUID requesterId, Set<UUID> userIds) {
+    requireManager(requesterId);
+    if (userIds == null || userIds.stream().anyMatch(Objects::isNull)) {
+      throw new InvalidRequestException("The list of users is required and has no empty entry");
+    }
+    Set<UUID> others = new HashSet<>(userIds);
+    others.remove(managerId);
+    if (others.size() > MAX_AUTHORIZED_USERS) {
+      throw new InvalidRequestException("At most " + MAX_AUTHORIZED_USERS + " users per project");
+    }
+    authorizedUserIds.clear();
+    authorizedUserIds.addAll(others);
+  }
+
+  private void requireManager(UUID requesterId) {
+    if (!isManagedBy(requesterId)) {
+      throw new ForbiddenActionException("Only the manager of this project can change its access");
+    }
+    if (isFrozen()) {
+      throw new IllegalTransitionException("A closed or archived project can no longer change");
+    }
+  }
+
+  public Set<UUID> getAuthorizedUserIds() {
+    return Set.copyOf(authorizedUserIds);
   }
 
   /** A closed or archived project keeps its history: its teams can no longer change. */
