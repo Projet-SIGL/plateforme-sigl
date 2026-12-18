@@ -5,6 +5,9 @@ interface ServiceTokenSource {
 
   String token();
 
-  /** Forgets a cached token that Keycloak no longer accepts, so the next call gets a new one. */
-  void invalidate();
+  /**
+   * Forgets the cached token if it is still the one Keycloak refused, so the next call gets a
+   * new one. Parallel calls that failed with the same token thus cause a single new grant.
+   */
+  void invalidate(String refusedToken);
 }

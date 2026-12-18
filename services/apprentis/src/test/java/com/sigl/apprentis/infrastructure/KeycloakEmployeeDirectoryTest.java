@@ -35,8 +35,10 @@ class KeycloakEmployeeDirectoryTest {
     }
 
     @Override
-    public void invalidate() {
-      generation++;
+    public void invalidate(String refusedToken) {
+      if (refusedToken.equals(token())) {
+        generation++;
+      }
     }
   }
 

@@ -76,17 +76,19 @@ public class EmployeeNameService {
   private List<Optional<EmployeeName>> lookUpWithinTimeout(
       List<Callable<Optional<EmployeeName>>> lookups) {
     // Virtual threads: the lookups only wait on HTTP, so one thread per id costs nothing.
-    ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-    try {
-      List<Future<Optional<EmployeeName>>> futures =
-          executor.invokeAll(lookups, batchTimeout.toMillis(), TimeUnit.MILLISECONDS);
-      return futures.stream().map(EmployeeNameService::resultOf).toList();
+    try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      try {
+        List<Future<Optional<EmployeeName>>> futures =
+            executor.invokeAll(lookups, batchTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        return futures.stream().map(EmployeeNameService::resultOf).toList();
+      } finally {
+        // Interrupts the lookups still running past the time limit, so that close() does not
+        // wait for them until their own read timeout.
+        executor.shutdownNow();
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new ServiceUnavailableException("The user directory lookup was interrupted", e);
-    } finally {
-      // Not close(): it would wait for lookups that are still blocked past the time limit.
-      executor.shutdownNow();
     }
   }
 

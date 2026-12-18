@@ -39,12 +39,13 @@ class KeycloakEmployeeDirectory implements EmployeeDirectory {
 
   @Override
   public Optional<EmployeeName> findByUserId(UUID userId) {
+    String token = tokens.token();
     try {
-      return read(userId);
+      return read(userId, token);
     } catch (HttpClientErrorException.Unauthorized e) {
       // The cached token outlived the keys that signed it (realm re-imported, keys rotated):
       // one retry with a new token, instead of failing until the old one expires.
-      tokens.invalidate();
+      tokens.invalidate(token);
       return readOrUnavailable(userId);
     } catch (RestClientException e) {
       throw unavailable(e);
@@ -53,19 +54,19 @@ class KeycloakEmployeeDirectory implements EmployeeDirectory {
 
   private Optional<EmployeeName> readOrUnavailable(UUID userId) {
     try {
-      return read(userId);
+      return read(userId, tokens.token());
     } catch (RestClientException e) {
       throw unavailable(e);
     }
   }
 
-  private Optional<EmployeeName> read(UUID userId) {
+  private Optional<EmployeeName> read(UUID userId, String token) {
     try {
       KeycloakUser user =
           client
               .get()
               .uri("/{id}", userId)
-              .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.token())
+              .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
               .retrieve()
               .body(KeycloakUser.class);
       return Optional.ofNullable(user)

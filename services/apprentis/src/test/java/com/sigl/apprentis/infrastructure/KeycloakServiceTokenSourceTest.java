@@ -50,7 +50,27 @@ class KeycloakServiceTokenSourceTest {
             withSuccess("{\"access_token\":\"abc\",\"expires_in\":300}", MediaType.APPLICATION_JSON));
 
     tokens.token();
-    tokens.invalidate();
+    tokens.invalidate("abc");
+    tokens.token();
+    server.verify();
+  }
+
+  @Test
+  void keepsANewerTokenWhenAnOlderOneIsReportedAsRefused() {
+    RestClient.Builder builder = RestClient.builder();
+    MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    KeycloakServiceTokenSource tokens =
+        new KeycloakServiceTokenSource(builder, TOKEN_URI, "sigl-apprentis", "secret");
+    server
+        .expect(twice(), requestTo(TOKEN_URI))
+        .andRespond(
+            withSuccess("{\"access_token\":\"abc\",\"expires_in\":300}", MediaType.APPLICATION_JSON));
+
+    tokens.token();
+    tokens.invalidate("abc");
+    tokens.token();
+    // Other lookups that failed with the old token report it late: no third grant.
+    tokens.invalidate("old-token");
     tokens.token();
     server.verify();
   }

@@ -58,8 +58,10 @@ class KeycloakServiceTokenSource implements ServiceTokenSource {
   }
 
   @Override
-  public synchronized void invalidate() {
-    cached = null;
-    expiresAt = Instant.EPOCH;
+  public synchronized void invalidate(String refusedToken) {
+    if (refusedToken != null && refusedToken.equals(cached)) {
+      cached = null;
+      expiresAt = Instant.EPOCH;
+    }
   }
 }
