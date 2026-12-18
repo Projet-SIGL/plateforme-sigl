@@ -57,12 +57,17 @@ public class ApprenticeService {
             .orElseThrow(() -> new NotFoundException("Apprentice not found"));
     // Before the Keycloak call: an archived file is refused even when Keycloak does not answer.
     apprentice.checkMasterCanChange();
+    requireMaster(directory, masterUserId);
+    apprentice.assignMaster(masterUserId);
+    return apprentices.save(apprentice);
+  }
+
+  /** An employee who may be a master holds the MASTER role; a school contact never does. */
+  static void requireMaster(EmployeeDirectory directory, UUID userId) {
     boolean isMaster =
-        directory.realmRolesOf(masterUserId).map(roles -> roles.contains(MASTER_ROLE)).orElse(false);
+        directory.realmRolesOf(userId).map(roles -> roles.contains(MASTER_ROLE)).orElse(false);
     if (!isMaster) {
       throw new InvalidRequestException("The master must be an employee holding the MASTER role");
     }
-    apprentice.assignMaster(masterUserId);
-    return apprentices.save(apprentice);
   }
 }
