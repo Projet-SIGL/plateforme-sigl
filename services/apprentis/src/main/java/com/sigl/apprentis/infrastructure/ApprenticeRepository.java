@@ -9,4 +9,8 @@ public interface ApprenticeRepository extends JpaRepository<Apprentice, UUID> {
   List<Apprentice> findByArchivedFalseAndNameContainingIgnoreCase(String name);
 
   List<Apprentice> findByArchivedFalseAndSchoolIdAndNameContainingIgnoreCase(UUID schoolId, String name);
+
+  boolean existsByEmailIgnoreCase(String email);
+
+  boolean existsByUserId(UUID userId);
 }
