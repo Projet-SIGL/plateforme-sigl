@@ -1,0 +1,25 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: notifications
+  data:
+    mongodb:
+      # The database name is part of the URI, e.g. mongodb://user:password@mongodb:27017/db-notifications?authSource=admin
+      uri: ${MONGODB_URI}
+  rabbitmq:
+    # amqp://user:password@host:5672/vhost (RabbitMQ locally; Azure Service Bus on Azure, see Part 5)
+    addresses: ${RABBITMQ_URL}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+
+sigl:
+  messaging:
+    # Topic exchange shared by every service; routing keys are listed in Part 2 §4 of the specification.
+    exchange: sigl.events
+    # One queue per consuming service; each notification story binds the routing keys it handles.
+    queue: notifications
