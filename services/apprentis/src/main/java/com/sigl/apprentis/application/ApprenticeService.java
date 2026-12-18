@@ -55,6 +55,8 @@ public class ApprenticeService {
         apprentices
             .findById(apprenticeId)
             .orElseThrow(() -> new NotFoundException("Apprentice not found"));
+    // Before the Keycloak call: an archived file is refused even when Keycloak does not answer.
+    apprentice.checkMasterCanChange();
     requireMaster(directory, masterUserId);
     apprentice.assignMaster(masterUserId);
     return apprentices.save(apprentice);
