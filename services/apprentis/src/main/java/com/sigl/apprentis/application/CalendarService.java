@@ -33,7 +33,15 @@ public class CalendarService {
    * The caller of a calendar read: their Keycloak account, whether one of their roles reads any
    * apprentice's calendar, and their school when they are a school contact.
    */
-  public record Reader(UUID accountId, boolean readsAnyCalendar, Viewer viewer) {}
+  /**
+   * The caller. {@code master} marks an apprenticeship master, who reads the calendars of the
+   * apprentices they supervise (M01), on top of their own if they are also an apprentice.
+   */
+  public record Reader(UUID accountId, boolean readsAnyCalendar, Viewer viewer, boolean master) {
+    public Reader(UUID accountId, boolean readsAnyCalendar, Viewer viewer) {
+      this(accountId, readsAnyCalendar, viewer, false);
+    }
+  }
 
   /**
    * Reads the calendar periods that overlap [from, to], or all of them when both bounds are
@@ -60,10 +68,14 @@ public class CalendarService {
     } else if (reader.readsAnyCalendar()) {
       requireApprentice(apprenticeId);
     } else {
-      boolean own =
-          apprentices.findById(apprenticeId).filter(a -> a.belongsTo(reader.accountId())).isPresent();
-      if (!own) {
-        throw new ForbiddenActionException("An apprentice can only read their own calendar");
+      boolean allowed =
+          apprentices
+              .findById(apprenticeId)
+              .filter(a -> a.belongsTo(reader.accountId()) || (reader.master() && a.isSupervisedBy(reader.accountId())))
+              .isPresent();
+      if (!allowed) {
+        throw new ForbiddenActionException(
+            "Only the apprentice and their master read this calendar");
       }
     }
     return from == null

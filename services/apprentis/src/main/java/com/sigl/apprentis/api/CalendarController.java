@@ -47,7 +47,7 @@ class CalendarController {
 
   /** Roles that read any apprentice's calendar; SCHOOL reads its own apprentices, APPRENTICE their own. */
   private static final Set<String> READS_ANY_CALENDAR =
-      Set.of("ROLE_HR", "ROLE_PROJECT_MANAGER", "ROLE_MASTER");
+      Set.of("ROLE_HR", "ROLE_PROJECT_MANAGER");
 
   @GetMapping
   @PreAuthorize("hasAnyRole('HR', 'PROJECT_MANAGER', 'MASTER', 'SCHOOL', 'APPRENTICE')")
@@ -59,7 +59,8 @@ class CalendarController {
       @RequestParam(name = "fin", required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to) {
     boolean readsAny =
         auth.getAuthorities().stream().anyMatch(a -> READS_ANY_CALENDAR.contains(a.getAuthority()));
-    Reader reader = new Reader(Accounts.idOf(jwt), readsAny, ViewerFactory.of(auth, jwt));
+    boolean master = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_MASTER"));
+    Reader reader = new Reader(Accounts.idOf(jwt), readsAny, ViewerFactory.of(auth, jwt), master);
     return service.read(reader, apprenticeId, from, to).stream().map(PeriodResponse::of).toList();
   }
 
