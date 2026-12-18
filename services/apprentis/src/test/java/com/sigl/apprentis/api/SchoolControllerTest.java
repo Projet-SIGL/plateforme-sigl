@@ -108,4 +108,10 @@ class SchoolControllerTest {
     mvc.perform(get("/api/ecoles").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_APPRENTICE"))))
         .andExpect(status().isForbidden());
   }
+
+  @Test
+  void anAdminCannotListTheSchools() throws Exception {
+    mvc.perform(get("/api/ecoles").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isForbidden());
+  }
 }
