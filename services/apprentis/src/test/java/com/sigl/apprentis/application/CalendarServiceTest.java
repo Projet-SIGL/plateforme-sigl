@@ -285,6 +285,36 @@ class CalendarServiceTest {
   }
 
   @Test
+  void theMasterReadsTheCalendarOfTheirApprentice() {
+    UUID master = UUID.randomUUID();
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("AP01", UUID.randomUUID(), master, UUID.randomUUID())));
+    when(periods.findByApprenticeIdOrderByStartDate(apprentice)).thenReturn(List.of());
+
+    assertThat(service.read(new Reader(master, false, NOT_A_SCHOOL, true), apprentice, null, null)).isEmpty();
+  }
+
+  @Test
+  void theMasterCannotReadTheCalendarOfAnotherApprentice() {
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("AP02", UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())));
+
+    assertThatThrownBy(() -> service.read(new Reader(UUID.randomUUID(), false, NOT_A_SCHOOL, true), apprentice, null, null))
+        .isInstanceOf(ForbiddenActionException.class);
+    verify(periods, never()).findByApprenticeIdOrderByStartDate(any());
+  }
+
+  @Test
+  void theMasterOfAnotherFileIsNotEnoughWithoutTheRole() {
+    UUID master = UUID.randomUUID();
+    when(apprentices.findById(apprentice))
+        .thenReturn(Optional.of(new Apprentice("AP01", UUID.randomUUID(), master, UUID.randomUUID())));
+
+    assertThatThrownBy(() -> service.read(new Reader(master, false, NOT_A_SCHOOL, false), apprentice, null, null))
+        .isInstanceOf(ForbiddenActionException.class);
+  }
+
+  @Test
   void anApprenticeAskingForAnUnknownFileGetsTheSameRefusal() {
     when(apprentices.findById(apprentice)).thenReturn(Optional.empty());
 

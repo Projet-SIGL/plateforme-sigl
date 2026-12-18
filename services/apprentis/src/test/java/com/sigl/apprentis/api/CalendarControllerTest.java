@@ -167,6 +167,19 @@ class CalendarControllerTest {
   }
 
   @Test
+  void aMasterIsCheckedAgainstTheFile() throws Exception {
+    UUID account = UUID.randomUUID();
+    when(service.read(any(), any(), any(), any())).thenReturn(List.of());
+
+    mvc.perform(
+            get("/api/apprentis/{id}/calendrier", apprentice)
+                .with(jwt().jwt(j -> j.subject(account.toString())).authorities(new SimpleGrantedAuthority("ROLE_MASTER"))))
+        .andExpect(status().isOk());
+
+    verify(service).read(new Reader(account, false, new Viewer(false, null), true), apprentice, null, null);
+  }
+
+  @Test
   void hrReadsAnyCalendar() throws Exception {
     UUID account = UUID.randomUUID();
     when(service.read(any(), any(), any(), any())).thenReturn(List.of());

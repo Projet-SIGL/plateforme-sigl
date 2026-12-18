@@ -68,6 +68,11 @@ public class Apprentice {
     this.userId = userId;
   }
 
+  /** True when the given Keycloak account is the apprenticeship master of this file (M01). */
+  public boolean isSupervisedBy(UUID accountId) {
+    return masterId != null && masterId.equals(accountId);
+  }
+
   /** True when the given Keycloak account is the apprentice themselves. */
   public boolean belongsTo(UUID accountId) {
     return userId != null && userId.equals(accountId);
