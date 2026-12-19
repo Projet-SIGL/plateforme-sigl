@@ -2,13 +2,14 @@ import { Alert, CircularProgress, Container, Stack, Typography } from '@mui/mate
 import { useState, type ReactNode } from 'react';
 import { PeriodPicker } from '../components/dashboard/PeriodPicker';
 import { PortfolioSummary } from '../components/dashboard/PortfolioSummary';
+import { TeamWorkloadChart } from '../components/dashboard/TeamWorkloadChart';
 import { defaultPeriod, isValidPeriod } from '../components/dashboard/period';
 import { usePortfolio } from '../hooks/usePortfolio';
 import type { Period } from '../types/dashboard';
 
 /**
- * HR and management dashboard (`/tableau-de-bord`): the portfolio (story L04). The last valid
- * period stays on screen while the user edits the dates.
+ * HR and management dashboard (`/tableau-de-bord`): the portfolio (story L04) and the workload
+ * (story L05). The last valid period stays on screen while the user edits the dates.
  */
 export function DashboardPage() {
   const [period, setPeriod] = useState<Period>(() => defaultPeriod());
@@ -49,6 +50,7 @@ export function DashboardPage() {
           <PeriodPicker period={period} onChange={changePeriod} />
         </Stack>
         {content}
+        <TeamWorkloadChart period={appliedPeriod} />
       </Stack>
     </Container>
   );
