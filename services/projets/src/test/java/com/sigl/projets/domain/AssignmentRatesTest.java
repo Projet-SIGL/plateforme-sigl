@@ -89,4 +89,46 @@ class AssignmentRatesTest {
     assertThat(AssignmentRates.peakRate(List.of(), JAN_5, APR_30)).isZero();
     assertThat(AssignmentRates.fits(List.of(), 100, JAN_5, APR_30)).isTrue();
   }
+
+  @Test
+  void noOverloadedPeriodAtOneHundredPercent() {
+    List<Assignment> assignments = List.of(validated(70, JAN_5, APR_30), proposed(30, JAN_5, APR_30));
+
+    assertThat(AssignmentRates.overloadedPeriods(assignments, JAN_5, APR_30)).isEmpty();
+  }
+
+  @Test
+  void overloadedPeriodsFollowTheTotalDayByDay() {
+    LocalDate feb1 = LocalDate.of(2027, 2, 1);
+    LocalDate feb28 = LocalDate.of(2027, 2, 28);
+    LocalDate feb15 = LocalDate.of(2027, 2, 15);
+    List<Assignment> assignments =
+        List.of(
+            validated(80, JAN_5, APR_30),
+            proposed(30, feb1, feb28),
+            proposed(10, feb15, feb28),
+            // A rejected assignment never counts (D04).
+            rejected(50, JAN_5, APR_30));
+
+    assertThat(AssignmentRates.overloadedPeriods(assignments, JAN_5, APR_30))
+        .containsExactly(
+            new AssignmentRates.RatePeriod(feb1, LocalDate.of(2027, 2, 14), 110),
+            new AssignmentRates.RatePeriod(feb15, feb28, 120));
+  }
+
+  @Test
+  void overloadedPeriodsAreCutToTheRequestedPeriod() {
+    List<Assignment> assignments = List.of(validated(80, JAN_5, APR_30), proposed(40, JAN_5, APR_30));
+    LocalDate mar1 = LocalDate.of(2027, 3, 1);
+    LocalDate mar31 = LocalDate.of(2027, 3, 31);
+
+    assertThat(AssignmentRates.overloadedPeriods(assignments, mar1, mar31))
+        .containsExactly(new AssignmentRates.RatePeriod(mar1, mar31, 120));
+  }
+
+  private static Assignment rejected(int rate, LocalDate from, LocalDate to) {
+    Assignment assignment = proposed(rate, from, to);
+    assignment.reject();
+    return assignment;
+  }
 }
