@@ -37,3 +37,25 @@ export interface Period {
   from: string;
   to: string;
 }
+
+/** Total rate of a person over the period; overloaded beyond 100 % (story L05). */
+export interface PersonLoad {
+  userId: string;
+  totalRate: number;
+  overloaded: boolean;
+}
+
+export interface TeamLoad {
+  teamId: string;
+  teamName: string;
+  projectId: string;
+  projectName: string;
+  members: PersonLoad[];
+  overloaded: boolean;
+}
+
+/** Workload of apprentices and teams, as returned by `GET /api/projets/charge`. */
+export interface Workload {
+  apprentices: PersonLoad[];
+  teams: TeamLoad[];
+}
