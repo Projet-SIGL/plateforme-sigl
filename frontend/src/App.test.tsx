@@ -7,6 +7,11 @@ import { AuthContext, type AuthState } from './services/auth/AuthContext';
 import { theme } from './theme/theme';
 import type { Role } from './types/role';
 
+// The home page blocks call the services; this file only checks the shell and the routes.
+vi.mock('./pages/HomePage', () => ({
+  HomePage: () => <h1>Bonjour Sophie Laurent</h1>,
+}));
+
 vi.mock('./pages/ProjectPage', () => ({
   ProjectPage: ({ projectId }: { projectId: string }) => <h1>Project {projectId}</h1>,
 }));
