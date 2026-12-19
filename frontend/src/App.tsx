@@ -18,6 +18,10 @@ const ApprenticeRoutePage = lazy(() =>
   import('./pages/ApprenticeRoutePage').then((module) => ({ default: module.ApprenticeRoutePage })),
 );
 
+const ApprenticesRoutePage = lazy(() =>
+  import('./pages/ApprenticesRoutePage').then((module) => ({ default: module.ApprenticesRoutePage })),
+);
+
 const pageFallback = (
   <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
     <CircularProgress aria-label="Chargement de la page" />
@@ -66,7 +70,7 @@ export function App() {
           />
         </Route>
         <Route path="apprentis">
-          <Route index element={guarded(ROUTE_ROLES.apprentices, <UpcomingPage title="Apprentis" />)} />
+          <Route index element={guarded(ROUTE_ROLES.apprentices, <ApprenticesRoutePage />)} />
           <Route
             path=":id"
             element={guarded(ROUTE_ROLES.apprenticeDetails, <ApprenticeRoutePage />)}

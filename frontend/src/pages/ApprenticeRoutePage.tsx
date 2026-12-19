@@ -2,6 +2,7 @@ import { Alert, CircularProgress, Container, Stack } from '@mui/material';
 import { useParams } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { useMyApprentice } from '../hooks/useApprenticeProfile';
+import { ApprenticeFilePage } from './ApprenticeFilePage';
 import { ApprenticePage } from './ApprenticePage';
 import { UpcomingPage } from './UpcomingPage';
 
@@ -13,10 +14,14 @@ export function ApprenticeRoutePage() {
   const { id = '' } = useParams();
   const { roles } = useAuth();
   const isApprentice = roles.includes('APPRENTICE');
+  const readsFiles = roles.includes('HR') || roles.includes('MASTER');
   const mine = useMyApprentice(isApprentice && id === MY_APPRENTICE_ID);
 
+  if (readsFiles && id !== MY_APPRENTICE_ID) {
+    return <ApprenticeFilePage key={id} apprenticeId={id} />;
+  }
   if (!isApprentice) {
-    // HR, master, school and admin views come with story M01.
+    // The school's view (E01) and the admin's come with their own stories.
     return <UpcomingPage title="Fiche apprenti" />;
   }
   if (id !== MY_APPRENTICE_ID) {

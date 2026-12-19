@@ -63,6 +63,7 @@ describe('KeycloakProvider', () => {
     expect(await screen.findByText('ready:true')).toBeInTheDocument();
     expect(latestAuth().roles).toEqual(['APPRENTICE', 'HR']);
     expect(latestAuth().userName).toBe('Demo Apprentice');
+    expect(latestAuth().userId).toBe('account-demo');
   });
 
   it('reports Keycloak as unavailable when it cannot be reached', async () => {

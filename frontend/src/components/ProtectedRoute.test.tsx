@@ -10,6 +10,7 @@ function authState(overrides: Partial<AuthState>): AuthState {
     error: null,
     isAuthenticated: true,
     roles: [],
+    userId: undefined,
     userName: undefined,
     login: vi.fn(async () => undefined),
     logout: vi.fn(async () => undefined),
