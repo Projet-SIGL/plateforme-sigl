@@ -11,6 +11,7 @@ interface SessionSnapshot {
   isAuthenticated: boolean;
   error: AuthError | null;
   roles: readonly Role[];
+  userId: string | undefined;
   userName: string | undefined;
 }
 
@@ -19,6 +20,7 @@ const NOT_INITIALIZED: SessionSnapshot = {
   isAuthenticated: false,
   error: null,
   roles: [],
+  userId: undefined,
   userName: undefined,
 };
 
@@ -37,6 +39,7 @@ function readSession(client: Keycloak): SessionSnapshot {
     isAuthenticated: true,
     error: null,
     roles,
+    userId: client.tokenParsed?.sub,
     userName: typeof name === 'string' ? name : undefined,
   };
 }
