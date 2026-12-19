@@ -18,6 +18,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 class KeycloakEmployeeDirectoryTest {
@@ -119,5 +120,24 @@ class KeycloakEmployeeDirectoryTest {
         .isInstanceOf(ServiceUnavailableException.class);
     server.verify();
     assertThat(tokens.generation).isEqualTo(2);
+  }
+
+  @Test
+  void aFailedTokenGrantIsUnavailable() {
+    ServiceTokenSource unreachable =
+        new ServiceTokenSource() {
+          @Override
+          public String token() {
+            throw new ResourceAccessException("Connection refused");
+          }
+
+          @Override
+          public void invalidate(String refusedToken) {}
+        };
+    KeycloakEmployeeDirectory keycloakDown =
+        new KeycloakEmployeeDirectory(RestClient.builder(), unreachable, USERS_URI);
+
+    assertThatThrownBy(() -> keycloakDown.findByUserId(USER_ID))
+        .isInstanceOf(ServiceUnavailableException.class);
   }
 }

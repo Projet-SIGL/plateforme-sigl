@@ -39,8 +39,10 @@ class KeycloakEmployeeDirectory implements EmployeeDirectory {
 
   @Override
   public Optional<EmployeeName> findByUserId(UUID userId) {
-    String token = tokens.token();
+    String token = null;
     try {
+      // Inside the try: a failed token grant (Keycloak stopped) must also give 503.
+      token = tokens.token();
       return read(userId, token);
     } catch (HttpClientErrorException.Unauthorized e) {
       // The cached token outlived the keys that signed it (realm re-imported, keys rotated):
