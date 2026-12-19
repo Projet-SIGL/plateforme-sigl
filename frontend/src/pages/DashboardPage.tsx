@@ -1,5 +1,6 @@
 import { Alert, CircularProgress, Container, Stack, Typography } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { ExportIndicatorsButton } from '../components/dashboard/ExportIndicatorsButton';
 import { PeriodPicker } from '../components/dashboard/PeriodPicker';
 import { PortfolioSummary } from '../components/dashboard/PortfolioSummary';
 import { TeamWorkloadChart } from '../components/dashboard/TeamWorkloadChart';
@@ -9,7 +10,7 @@ import type { Period } from '../types/dashboard';
 
 /**
  * HR and management dashboard (`/tableau-de-bord`): the portfolio (story L04) and the workload
- * (story L05). The last valid period stays on screen while the user edits the dates.
+ * (story L05), with their export (story L06). The last valid period stays on screen while the user edits the dates.
  */
 export function DashboardPage() {
   const [period, setPeriod] = useState<Period>(() => defaultPeriod());
@@ -47,7 +48,10 @@ export function DashboardPage() {
           <Typography variant="h4" component="h1">
             Tableau de bord
           </Typography>
-          <PeriodPicker period={period} onChange={changePeriod} />
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'flex-start' } }}>
+            <PeriodPicker period={period} onChange={changePeriod} />
+            <ExportIndicatorsButton period={appliedPeriod} />
+          </Stack>
         </Stack>
         {content}
         <TeamWorkloadChart period={appliedPeriod} />
