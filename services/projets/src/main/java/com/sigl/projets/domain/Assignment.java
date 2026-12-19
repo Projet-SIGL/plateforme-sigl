@@ -25,6 +25,7 @@ public class Assignment {
   @Column(name = "project_id", nullable = false)
   private UUID projectId;
 
+  /** Keycloak account (JWT sub) of the apprentice, the id space of team members (#133). */
   @Column(name = "apprentice_id", nullable = false)
   private UUID apprenticeId;
 

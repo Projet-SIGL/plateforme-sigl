@@ -3,6 +3,7 @@
 CREATE TABLE assignment (
     id              UUID PRIMARY KEY,
     project_id      UUID         NOT NULL REFERENCES project (id),
+    -- Keycloak account (JWT sub) of the apprentice, like team member ids (#133).
     apprentice_id   UUID         NOT NULL,
     role            VARCHAR(100) NOT NULL,
     assignment_rate INTEGER      NOT NULL CHECK (assignment_rate > 0 AND assignment_rate <= 100),
