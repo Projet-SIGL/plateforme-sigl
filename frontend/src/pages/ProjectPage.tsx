@@ -2,10 +2,12 @@ import { Alert, CircularProgress, Container, Paper, Skeleton, Stack, Typography 
 import { useId, type ReactNode } from 'react';
 import { MilestoneList } from '../components/project/MilestoneList';
 import { ProjectStatusChip } from '../components/project/ProjectStatusChip';
+import { TeamGanttChart } from '../components/project/TeamGanttChart';
 import { TeamList, type MemberNames } from '../components/project/TeamList';
 import { VisibilityBadge } from '../components/project/VisibilityBadge';
 import { formatEmployeeName } from '../components/project/formatEmployeeName';
 import { formatLocalDate } from '../components/project/formatLocalDate';
+import { useAuth } from '../hooks/useAuth';
 import { useEmployeeNames } from '../hooks/useEmployeeNames';
 import { useProjectDetails } from '../hooks/useProjectDetails';
 import { ApiError } from '../services/api/apiClient';
@@ -57,6 +59,7 @@ function ProjectManager({ projectManagerId, memberNames }: { projectManagerId: s
 
 function ProjectContent({ details }: { details: ProjectDetails }) {
   const { project, teams, milestones } = details;
+  const isProjectManager = useAuth().roles.includes('PROJECT_MANAGER');
   // One lookup for the manager and every member, so the page makes a single extra call.
   const namesQuery = useEmployeeNames([project.projectManagerId, ...teams.flatMap((team) => team.memberIds)]);
   const memberNames: MemberNames = namesQuery.isPending
@@ -96,6 +99,9 @@ function ProjectContent({ details }: { details: ProjectDetails }) {
       <Section title="Jalons">
         <MilestoneList milestones={milestones} />
       </Section>
+
+      {/* Story C15: the Projets service only answers the manager of this project. */}
+      {isProjectManager && <TeamGanttChart projectId={project.id} />}
     </Stack>
   );
 }
