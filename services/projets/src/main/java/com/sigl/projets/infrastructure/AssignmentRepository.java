@@ -28,4 +28,18 @@ public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
       @Param("statuses") Collection<AssignmentStatus> statuses,
       @Param("from") LocalDate from,
       @Param("to") LocalDate to);
+
+  /** Every assignment in the given states sharing a day with {@code [from, to]} (story R07). */
+  @Query(
+      """
+      SELECT a FROM Assignment a
+      WHERE a.status IN :statuses
+        AND a.startDate <= :to
+        AND a.endDate >= :from
+      ORDER BY a.apprenticeId, a.startDate
+      """)
+  List<Assignment> findAllOverlapping(
+      @Param("statuses") Collection<AssignmentStatus> statuses,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to);
 }

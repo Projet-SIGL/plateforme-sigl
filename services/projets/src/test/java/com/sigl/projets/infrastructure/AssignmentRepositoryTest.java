@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sigl.projets.domain.Assignment;
 import com.sigl.projets.domain.AssignmentStatus;
 import com.sigl.projets.domain.Project;
+import com.sigl.projets.domain.VisibilityLevel;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
@@ -52,7 +53,15 @@ class AssignmentRepositoryTest {
 
   @BeforeEach
   void setUp() {
-    project = projects.save(new Project(UUID.randomUUID(), "Platform"));
+    project = projects.save(
+            Project.create(
+                UUID.randomUUID(),
+                "Platform",
+                "Internal platform",
+                "SIGL",
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2027, 6, 30),
+                VisibilityLevel.INTERNAL_PUBLIC));
   }
 
   private Assignment save(int rate, LocalDate from, LocalDate to) {
