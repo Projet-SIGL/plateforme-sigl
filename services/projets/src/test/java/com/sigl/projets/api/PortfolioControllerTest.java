@@ -7,9 +7,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sigl.projets.application.PortfolioExport;
 import com.sigl.projets.application.PortfolioService;
 import com.sigl.projets.application.PortfolioService.Portfolio;
 import com.sigl.projets.application.ProjectService.Viewer;
@@ -29,7 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(PortfolioController.class)
-@Import({SecurityConfig.class, ApiExceptionHandler.class})
+@Import({SecurityConfig.class, ApiExceptionHandler.class, PortfolioExport.class})
 class PortfolioControllerTest {
 
   @Autowired MockMvc mvc;
@@ -39,7 +42,11 @@ class PortfolioControllerTest {
   private final UUID user = UUID.randomUUID();
 
   private MockHttpServletRequestBuilder portfolioAs(String role) {
-    return get("/api/projets/portefeuille")
+    return portfolioAs(role, "");
+  }
+
+  private MockHttpServletRequestBuilder portfolioAs(String role, String path) {
+    return get("/api/projets/portefeuille" + path)
         .with(jwt().jwt(j -> j.subject(user.toString())).authorities(new SimpleGrantedAuthority("ROLE_" + role)));
   }
 
@@ -78,6 +85,39 @@ class PortfolioControllerTest {
   void otherRolesAreRefused() throws Exception {
     mvc.perform(portfolioAs("PROJECT_MANAGER")).andExpect(status().isForbidden());
     mvc.perform(portfolioAs("APPRENTICE")).andExpect(status().isForbidden());
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void exportsTheIndicatorsAsCsv() throws Exception {
+    when(service.portfolio(any(), any(), any(), any())).thenReturn(empty());
+
+    mvc.perform(portfolioAs("MANAGEMENT", "/export").param("format", "csv"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType("text/csv;charset=UTF-8"))
+        .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment; filename=\"indicateurs-portefeuille-")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("En cours;3")));
+    verify(service).portfolio(eq(new Viewer(user, true, false)), any(), eq(null), eq(null));
+  }
+
+  @Test
+  void exportsTheIndicatorsAsPdf() throws Exception {
+    when(service.portfolio(any(), any(), any(), any())).thenReturn(empty());
+
+    mvc.perform(portfolioAs("HR", "/export").param("format", "pdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType("application/pdf"));
+  }
+
+  @Test
+  void refusesAnUnknownFormat() throws Exception {
+    mvc.perform(portfolioAs("HR", "/export").param("format", "xlsx")).andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void otherRolesCannotExport() throws Exception {
+    mvc.perform(portfolioAs("COLLABORATOR", "/export").param("format", "csv")).andExpect(status().isForbidden());
     verifyNoInteractions(service);
   }
 }
