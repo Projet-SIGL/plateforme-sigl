@@ -22,6 +22,10 @@ const ApprenticesRoutePage = lazy(() =>
   import('./pages/ApprenticesRoutePage').then((module) => ({ default: module.ApprenticesRoutePage })),
 );
 
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })),
+);
+
 const pageFallback = (
   <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
     <CircularProgress aria-label="Chargement de la page" />
@@ -82,7 +86,7 @@ export function App() {
         </Route>
         <Route
           path="tableau-de-bord"
-          element={guarded(ROUTE_ROLES.dashboard, <UpcomingPage title="Tableau de bord RH / direction" />)}
+          element={guarded(ROUTE_ROLES.dashboard, <DashboardPage />)}
         />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
