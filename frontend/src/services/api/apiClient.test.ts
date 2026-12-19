@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient } from './apiClient';
+import { ApiError, createApiClient, createFileClient, fileNameOf } from './apiClient';
 
 const BASE_URL = 'http://gateway.test/api';
 
@@ -96,5 +96,37 @@ describe('createApiClient', () => {
 
     await expect(request('/projets')).rejects.toThrow('not authenticated');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('createFileClient', () => {
+  it('returns the body as a file named by the service', async () => {
+    const fetchMock = mockFetch(
+      new Response('a;b', { headers: { 'Content-Disposition': 'attachment; filename="export.csv"' } }),
+    );
+    const requestFile = createFileClient(BASE_URL, async () => 'token-1');
+
+    const file = await requestFile('/projets/portefeuille/export?format=csv');
+
+    expect(file.fileName).toBe('export.csv');
+    await expect(file.blob.text()).resolves.toBe('a;b');
+    expect(sentHeaders(fetchMock).get('Authorization')).toBe('Bearer token-1');
+  });
+
+  it('throws an ApiError when the export is refused', async () => {
+    mockFetch(new Response(null, { status: 403 }));
+    const requestFile = createFileClient(BASE_URL, async () => 'token-1');
+
+    await expect(requestFile('/x')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('fileNameOf', () => {
+  it('reads a plain or an encoded file name', () => {
+    expect(fileNameOf('attachment; filename="a.pdf"')).toBe('a.pdf');
+    expect(fileNameOf('attachment; filename=a.pdf')).toBe('a.pdf');
+    expect(fileNameOf("attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.csv")).toBe('résumé.csv');
+    expect(fileNameOf(null)).toBeUndefined();
+    expect(fileNameOf('inline')).toBeUndefined();
   });
 });

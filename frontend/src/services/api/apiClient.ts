@@ -61,3 +61,37 @@ export function createApiClient(baseUrl: string, getAccessToken: () => Promise<s
     return (text === '' ? undefined : JSON.parse(text)) as T;
   };
 }
+
+export interface DownloadedFile {
+  blob: Blob;
+  /** From `Content-Disposition`, or undefined when the service names none. */
+  fileName: string | undefined;
+}
+
+export type FileRequest = (path: string) => Promise<DownloadedFile>;
+
+/** `attachment; filename="a.csv"` or `filename*=UTF-8''a.csv`. */
+export function fileNameOf(contentDisposition: string | null): string | undefined {
+  if (!contentDisposition) {
+    return undefined;
+  }
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(contentDisposition);
+  if (encoded) {
+    return decodeURIComponent(encoded[1]);
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(contentDisposition);
+  return plain ? plain[1] : undefined;
+}
+
+/** Like `createApiClient`, for files such as exports: returns the body as a Blob. */
+export function createFileClient(baseUrl: string, getAccessToken: () => Promise<string>): FileRequest {
+  return async function requestFile(path: string): Promise<DownloadedFile> {
+    const response = await fetch(`${baseUrl}${path}`, {
+      headers: { Authorization: `Bearer ${await getAccessToken()}` },
+    });
+    if (!response.ok) {
+      throw new ApiError(response.status, `GET ${path} failed with status ${response.status}`, await readErrorBody(response));
+    }
+    return { blob: await response.blob(), fileName: fileNameOf(response.headers.get('Content-Disposition')) };
+  };
+}

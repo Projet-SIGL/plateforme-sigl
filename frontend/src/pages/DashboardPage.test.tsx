@@ -63,6 +63,8 @@ const WORKLOAD: Workload = {
 function stubGateway(
   portfolio: () => Response = () => Response.json(PORTFOLIO),
   workload: () => Response = () => Response.json(WORKLOAD),
+  exportFile: (url: string) => Response = () =>
+    new Response('csv', { headers: { 'Content-Disposition': 'attachment; filename="indicateurs.csv"' } }),
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -71,6 +73,9 @@ function stubGateway(
     }
     if (url.includes('/projets/charge?')) {
       return workload();
+    }
+    if (url.includes('/portefeuille/export?')) {
+      return exportFile(url);
     }
     return portfolio();
   });
@@ -190,5 +195,37 @@ describe('DashboardPage (L05)', () => {
 
     expect(await screen.findByText('Impossible de charger la charge. Réessayez dans quelques instants.')).toBeInTheDocument();
     expect(screen.getByText('Maquettes')).toBeInTheDocument();
+  });
+});
+
+describe('DashboardPage (L06)', () => {
+  it('downloads the indicators of the period shown on screen', async () => {
+    const fetchMock = stubGateway();
+    // jsdom has no object URLs.
+    URL.createObjectURL = vi.fn(() => 'blob:export');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderPage();
+    await screen.findByText('Maquettes');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
+
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('indicateurs.csv');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://gateway.test/api/projets/portefeuille/export?format=csv&debut=2027-02-15&fin=2027-05-16',
+      expect.anything(),
+    );
+    click.mockRestore();
+  });
+
+  it('says so when the export fails', async () => {
+    stubGateway(undefined, undefined, () => new Response(null, { status: 503 }));
+    renderPage();
+    await screen.findByText('Maquettes');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter en PDF' }));
+
+    expect(await screen.findByText('L’export a échoué. Réessayez dans quelques instants.')).toBeInTheDocument();
   });
 });
