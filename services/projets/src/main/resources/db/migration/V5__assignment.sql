@@ -3,7 +3,8 @@
 CREATE TABLE assignment (
     id              UUID PRIMARY KEY,
     project_id      UUID         NOT NULL REFERENCES project (id),
-    -- Keycloak account (JWT sub) of the apprentice, like team member ids (#133).
+    -- Id of the apprentice file (Apprentice.id in the Apprentis service), not the
+    -- Keycloak account: the account is Apprentice.userId (PPO decision on #172).
     apprentice_id   UUID         NOT NULL,
     role            VARCHAR(100) NOT NULL,
     assignment_rate INTEGER      NOT NULL CHECK (assignment_rate > 0 AND assignment_rate <= 100),
