@@ -34,6 +34,7 @@ services:
       KC_HEALTH_ENABLED: "true"
       SIGL_FRONTEND_URL: ${SIGL_FRONTEND_URL:-http://localhost:8080}
       SIGL_DEMO_USER_PASSWORD: ${SIGL_DEMO_USER_PASSWORD:?set SIGL_DEMO_USER_PASSWORD in infra/.env}
+      SIGL_APPRENTIS_CLIENT_SECRET: ${SIGL_APPRENTIS_CLIENT_SECRET:?set SIGL_APPRENTIS_CLIENT_SECRET in infra/.env}
     ports:
       - "8180:8080"
     volumes:
@@ -71,6 +72,10 @@ services:
       DB_URL: jdbc:postgresql://postgres-apprentis:5432/apprentis
       DB_USER: ${APPRENTIS_DB_USER}
       DB_PASSWORD: ${APPRENTIS_DB_PASSWORD}
+      KEYCLOAK_ADMIN_USERS_URI: http://keycloak:8080/admin/realms/sigl/users
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/sigl/protocol/openid-connect/token
+      SERVICE_ACCOUNT_CLIENT_ID: sigl-apprentis
+      SERVICE_ACCOUNT_CLIENT_SECRET: ${SIGL_APPRENTIS_CLIENT_SECRET}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/sigl}
     expose:
       - "8081"
