@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../services/auth/AuthContext';
 import { theme } from '../theme/theme';
-import type { Portfolio } from '../types/dashboard';
+import type { Portfolio, Workload } from '../types/dashboard';
 import { DashboardPage } from './DashboardPage';
 
 const auth: AuthState = {
@@ -40,11 +40,37 @@ const PORTFOLIO: Portfolio = {
   alertsTo: '2027-05-16',
 };
 
-function stubGateway(portfolio: () => Response = () => Response.json(PORTFOLIO)) {
+const WORKLOAD: Workload = {
+  apprentices: [
+    { userId: 'ap-1', totalRate: 110, overloaded: true },
+    { userId: 'ap-2', totalRate: 90, overloaded: false },
+  ],
+  teams: [
+    {
+      teamId: 'team-1',
+      teamName: 'Front',
+      projectId: 'pr-1',
+      projectName: 'Intranet',
+      members: [
+        { userId: 'ap-1', totalRate: 110, overloaded: true },
+        { userId: 'col-1', totalRate: 0, overloaded: false },
+      ],
+      overloaded: true,
+    },
+  ],
+};
+
+function stubGateway(
+  portfolio: () => Response = () => Response.json(PORTFOLIO),
+  workload: () => Response = () => Response.json(WORKLOAD),
+) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/employes?')) {
       return Response.json([{ userId: 'ap-1', firstName: 'Antoine', lastName: 'Apprenti' }]);
+    }
+    if (url.includes('/projets/charge?')) {
+      return workload();
     }
     return portfolio();
   });
@@ -87,7 +113,8 @@ describe('DashboardPage (L04)', () => {
     expect(await screen.findByText('Maquettes')).toBeInTheDocument();
     expect(screen.getByText('En cours').nextSibling).toHaveTextContent('4');
     expect(screen.getByText('Clôturés').nextSibling).toHaveTextContent('2');
-    expect(screen.getByRole('link', { name: 'Intranet' })).toHaveAttribute('href', '/projets/pr-1');
+    const late = screen.getByRole('list', { name: 'Jalons en retard' });
+    expect(within(late).getByRole('link', { name: 'Intranet' })).toHaveAttribute('href', '/projets/pr-1');
 
     const alerts = screen.getByRole('list', { name: 'Alertes' });
     expect(await within(alerts).findByText('Antoine Apprenti')).toBeInTheDocument();
@@ -135,5 +162,33 @@ describe('DashboardPage (L04)', () => {
     expect(
       await screen.findByText('Impossible de charger le tableau de bord. Réessayez dans quelques instants.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('DashboardPage (L05)', () => {
+  it('shows the total rate of each apprentice and team member, and flags overloads', async () => {
+    const fetchMock = stubGateway();
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Charge des apprentis et des équipes' });
+    expect(await within(section).findByText('1 apprenti dépasse 100 % sur la période.')).toBeInTheDocument();
+    const bars = await within(section).findAllByRole('progressbar');
+    expect(bars.map((bar) => bar.getAttribute('aria-valuetext'))).toEqual(['110 %', '90 %', '110 %', '0 %']);
+    expect(bars[0]).toHaveAttribute('aria-valuenow', '100');
+    expect(within(section).getAllByText('Antoine Apprenti')).toHaveLength(2);
+    expect(within(section).getByText('Membre')).toBeInTheDocument();
+    expect(within(section).getByText('Surcharge')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://gateway.test/api/projets/charge?debut=2027-02-15&fin=2027-05-16',
+      expect.anything(),
+    );
+  });
+
+  it('keeps the portfolio when the workload cannot be loaded', async () => {
+    stubGateway(undefined, () => new Response('', { status: 503 }));
+    renderPage();
+
+    expect(await screen.findByText('Impossible de charger la charge. Réessayez dans quelques instants.')).toBeInTheDocument();
+    expect(screen.getByText('Maquettes')).toBeInTheDocument();
   });
 });
