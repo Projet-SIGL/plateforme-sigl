@@ -3,6 +3,7 @@ package com.sigl.apprentis.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.client.ExpectedCount.once;
+import static org.springframework.test.web.client.ExpectedCount.twice;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -34,6 +35,43 @@ class KeycloakServiceTokenSourceTest {
 
     assertThat(tokens.token()).isEqualTo("abc");
     assertThat(tokens.token()).isEqualTo("abc");
+    server.verify();
+  }
+
+  @Test
+  void requestsANewTokenOnceTheCachedOneIsInvalidated() {
+    RestClient.Builder builder = RestClient.builder();
+    MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    KeycloakServiceTokenSource tokens =
+        new KeycloakServiceTokenSource(builder, TOKEN_URI, "sigl-apprentis", "secret");
+    server
+        .expect(twice(), requestTo(TOKEN_URI))
+        .andRespond(
+            withSuccess("{\"access_token\":\"abc\",\"expires_in\":300}", MediaType.APPLICATION_JSON));
+
+    tokens.token();
+    tokens.invalidate("abc");
+    tokens.token();
+    server.verify();
+  }
+
+  @Test
+  void keepsANewerTokenWhenAnOlderOneIsReportedAsRefused() {
+    RestClient.Builder builder = RestClient.builder();
+    MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    KeycloakServiceTokenSource tokens =
+        new KeycloakServiceTokenSource(builder, TOKEN_URI, "sigl-apprentis", "secret");
+    server
+        .expect(twice(), requestTo(TOKEN_URI))
+        .andRespond(
+            withSuccess("{\"access_token\":\"abc\",\"expires_in\":300}", MediaType.APPLICATION_JSON));
+
+    tokens.token();
+    tokens.invalidate("abc");
+    tokens.token();
+    // Other lookups that failed with the old token report it late: no third grant.
+    tokens.invalidate("old-token");
+    tokens.token();
     server.verify();
   }
 }
