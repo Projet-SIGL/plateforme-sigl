@@ -39,23 +39,49 @@ class KeycloakEmployeeDirectory implements EmployeeDirectory {
 
   @Override
   public Optional<EmployeeName> findByUserId(UUID userId) {
+    String token = null;
+    try {
+      // Inside the try: a failed token grant (Keycloak stopped) must also give 503.
+      token = tokens.token();
+      return read(userId, token);
+    } catch (HttpClientErrorException.Unauthorized e) {
+      // The cached token outlived the keys that signed it (realm re-imported, keys rotated):
+      // one retry with a new token, instead of failing until the old one expires.
+      tokens.invalidate(token);
+      return readOrUnavailable(userId);
+    } catch (RestClientException e) {
+      throw unavailable(e);
+    }
+  }
+
+  private Optional<EmployeeName> readOrUnavailable(UUID userId) {
+    try {
+      return read(userId, tokens.token());
+    } catch (RestClientException e) {
+      throw unavailable(e);
+    }
+  }
+
+  private Optional<EmployeeName> read(UUID userId, String token) {
     try {
       KeycloakUser user =
           client
               .get()
               .uri("/{id}", userId)
-              .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.token())
+              .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
               .retrieve()
               .body(KeycloakUser.class);
       return Optional.ofNullable(user)
           .map(u -> new EmployeeName(userId, blankToNull(u.firstName()), blankToNull(u.lastName())));
     } catch (HttpClientErrorException.NotFound e) {
       return Optional.empty();
-    } catch (RestClientException e) {
-      // A 401 or 403 here means the service account lost view-users: worth a look in the logs.
-      LOG.warn("User lookup in Keycloak failed: {}", e.getMessage());
-      throw new ServiceUnavailableException("The user directory did not answer", e);
     }
+  }
+
+  private static ServiceUnavailableException unavailable(RestClientException e) {
+    // A 401 or 403 here means the service account lost view-users: worth a look in the logs.
+    LOG.warn("User lookup in Keycloak failed: {}", e.getMessage());
+    return new ServiceUnavailableException("The user directory did not answer", e);
   }
 
   private static String blankToNull(String value) {
