@@ -14,6 +14,8 @@ export interface AuthState {
   /** Set when protected pages must show an error instead of sending the user to the login. */
   error: AuthError | null;
   roles: readonly Role[];
+  /** Account id (Keycloak `sub`), the id the services store, e.g. as an apprentice's master. */
+  userId: string | undefined;
   /** Display name from the ID token, when the user is authenticated. */
   userName: string | undefined;
   login: () => Promise<void>;

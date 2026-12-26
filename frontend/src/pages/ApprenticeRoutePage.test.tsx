@@ -23,6 +23,7 @@ function authFor(roles: Role[]): AuthState {
     error: null,
     isAuthenticated: true,
     roles,
+    userId: undefined,
     userName: 'Demo Apprentice',
     login: async () => undefined,
     logout: async () => undefined,
@@ -153,9 +154,9 @@ describe('ApprenticeRoutePage', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the placeholder for the other roles until story M01', async () => {
+  it('keeps the placeholder for the school until story E01', async () => {
     const fetchMock = stubGateway();
-    renderAt(`/apprentis/${APPRENTICE_ID}`, ['HR']);
+    renderAt(`/apprentis/${APPRENTICE_ID}`, ['SCHOOL']);
 
     expect(screen.getByRole('heading', { name: 'Fiche apprenti' })).toBeInTheDocument();
     await waitFor(() => expect(fetchMock).not.toHaveBeenCalled());

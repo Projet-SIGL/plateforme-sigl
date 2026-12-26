@@ -23,7 +23,7 @@ export function createFakeKeycloak({ authenticated = false, roles = [], token = 
       if (authenticated) {
         fake.authenticated = true;
         fake.token = token;
-        fake.tokenParsed = { realm_access: { roles } };
+        fake.tokenParsed = { sub: 'account-demo', realm_access: { roles } };
         fake.idTokenParsed = { name: 'Demo Apprentice' };
       }
       return authenticated;

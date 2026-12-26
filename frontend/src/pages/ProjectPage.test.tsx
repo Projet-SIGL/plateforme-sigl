@@ -13,6 +13,7 @@ const auth: AuthState = {
   error: null,
   isAuthenticated: true,
   roles: ['APPRENTICE'],
+  userId: undefined,
   userName: 'Demo Apprentice',
   login: async () => undefined,
   logout: async () => undefined,
