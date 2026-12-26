@@ -164,6 +164,16 @@ describe('ProjectPage', () => {
     expect(screen.queryByText(/pm-001|ap-001|col-00/)).not.toBeInTheDocument();
   });
 
+  it('tells a deleted manager account apart from a failed lookup', async () => {
+    stubGateway(undefined, () => Response.json(NAMES.filter((n) => n.userId !== 'pm-001')));
+
+    renderPage();
+
+    const manager = await screen.findByRole('region', { name: 'Chef de projet' });
+    expect(await within(manager).findByText('Compte introuvable')).toBeInTheDocument();
+    expect(screen.queryByText('Nom indisponible')).not.toBeInTheDocument();
+  });
+
   it('shows placeholders while the names load', async () => {
     stubGateway(undefined, () => new Promise<Response>(() => undefined));
 
