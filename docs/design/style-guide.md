@@ -14,12 +14,12 @@ everyone who does not read TypeScript. If a value differs between this page and 
   levels (slate, violet, magenta). A "Confidential" badge must never read as an error.
 - **Colour is never the only signal.** Every visibility badge and every status carries an icon
   and a text label as well as its colour (WCAG 1.4.1).
-- **Contrast: WCAG 2.1 AA in both schemes** for text pairs, status colours and calendar
-  accents: at least 4.5:1 for text and 3:1 for calendar accent bars. `npm run check:contrast`
-  (in `frontend/`) fails if any of these pairs drops below its threshold.
-  Disabled text (`text.disabled`) and decorative dividers (`divider`) are exempt and fall below
-  these ratios. Borders that identify a control (inputs, outlined buttons) need 3:1
-  (WCAG 1.4.11); no theme token or check covers them yet.
+- **Contrast: WCAG 2.1 AA in both schemes** for text pairs, status colours, calendar accents
+  and control borders: at least 4.5:1 for text and 3:1 for non-text indicators (calendar accent
+  bars, borders that identify a control, WCAG 1.4.11). `npm run check:contrast` (in `frontend/`)
+  fails if any of these pairs drops below its threshold.
+  Disabled text and controls (`text.disabled`) and decorative dividers (`divider`) are exempt
+  and fall below these ratios.
 - **Light and dark schemes** are both mandatory: every mock-up and screen must work in both.
 
 ## Main and status colours
@@ -45,6 +45,7 @@ everyone who does not read TypeScript. If a value differs between this page and 
 | `text.secondary` | `#525C6E` | `#A7B0C0` |
 | `text.disabled` | `#9BA4B4` | `#6F7A8E` |
 | `divider` | `#DDE1E9` | `#2E3646` |
+| `controlBorder` | `#7A8496` | `#6F7A8E` |
 
 Grey scale (shared by both schemes, slightly blue to sit well next to the indigo primary):
 
@@ -90,6 +91,25 @@ company periods.
 | `UNAVAILABILITY` | `calendar.unavailability` | `#8D6B3A` | `#F3E9DA` / `#5A3E1B` | `#C29A5E` | `#3A2D18` / `#E6CFA8` |
 | `MEETING` | `calendar.meeting` | `#3046A5` | `#E4E8F8` / `#223380` | `#9DB0FF` | `#1E2A5C` / `#C3CEFF` |
 | `MILESTONE` | `calendar.milestone` | `#0B6E66` | `#DDF2EF` / `#084F49` | `#5CD1C4` | `#0F3632` / `#A2E5DC` |
+
+## Control borders
+
+A border that shows where a control is must reach 3:1 against `background.default` and
+`background.paper` (WCAG 1.4.11). MUI's defaults are lighter, so the theme overrides them:
+
+- **Outlined inputs** (`TextField`, `Select`, `Autocomplete` in the outlined variant): the
+  resting border uses `controlBorder`. Hover (`text.primary`), focus (2 px, `primary.main`),
+  error (`error.main`) and disabled keep MUI's colours.
+- **Outlined buttons**: the border uses the full button colour (`currentColor`, i.e. the label
+  colour) instead of MUI's 50 % opacity.
+- **Checkboxes and radio buttons**: the unchecked icon is drawn in `text.secondary`, which
+  already reaches 4.5:1; nothing to override.
+
+Never use `divider` for the border of a control: it is decorative and stays below 3:1.
+
+Not covered yet: `ToggleButton`, `ButtonGroup` and the outlined `Chip` draw their border from
+`divider`, and the unchecked `Switch` track is also light. Do not rely on these as the only
+visible boundary of a control until a token and a check cover them.
 
 ## Shape and typography
 
