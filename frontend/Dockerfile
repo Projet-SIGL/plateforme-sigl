@@ -6,7 +6,7 @@ COPY . .
 ARG VITE_KEYCLOAK_URL=http://localhost:8180
 ARG VITE_KEYCLOAK_REALM=sigl
 ARG VITE_KEYCLOAK_CLIENT_ID=sigl-frontend
-ARG VITE_API_BASE_URL=http://localhost:8081/api
+ARG VITE_API_BASE_URL=/api
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
