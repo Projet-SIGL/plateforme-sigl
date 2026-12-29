@@ -102,6 +102,27 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void allowsOnlyAdminToAccessHealthDashboard() {
+        client.get().uri("/api/supervision")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of("ADMIN")))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void refusesNonAdminFromHealthDashboard() {
+        int forwardedBefore = SERVICES.values().stream().mapToInt(MockWebServer::getRequestCount).sum();
+
+        client.get().uri("/api/supervision")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKENS.tokenWithRoles(List.of("HR")))
+                .exchange()
+                .expectStatus().isForbidden();
+
+        assertThat(SERVICES.values().stream().mapToInt(MockWebServer::getRequestCount).sum())
+                .isEqualTo(forwardedBefore);
+    }
+
+    @Test
     void rejectsRequestWithoutToken() {
         int forwardedBefore = SERVICES.get("PROJETS").getRequestCount();
 

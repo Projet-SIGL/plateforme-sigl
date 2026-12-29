@@ -13,6 +13,9 @@ import type { Role } from './types/role';
 const ProjectRoutePage = lazy(() =>
   import('./pages/ProjectRoutePage').then((module) => ({ default: module.ProjectRoutePage })),
 );
+const SupervisionPage = lazy(() =>
+  import('./pages/SupervisionPage').then((module) => ({ default: module.SupervisionPage })),
+);
 
 const pageFallback = (
   <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -72,6 +75,7 @@ export function App() {
             element={guarded(ROUTE_ROLES.apprenticeAppraisals, <UpcomingPage title="Appréciations" />)}
           />
         </Route>
+        <Route path="supervision" element={guarded(ROUTE_ROLES.supervision, <SupervisionPage />)} />
         <Route
           path="tableau-de-bord"
           element={guarded(ROUTE_ROLES.dashboard, <UpcomingPage title="Tableau de bord RH / direction" />)}

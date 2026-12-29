@@ -2,6 +2,7 @@ import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
+import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined';
 import SchoolOutlined from '@mui/icons-material/SchoolOutlined';
 import { matchPath } from 'react-router';
 import type { ReactElement } from 'react';
@@ -27,6 +28,7 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   },
   { label: 'Projets', path: '/projets', icon: <FolderOutlined />, allowedRoles: ROUTE_ROLES.projects },
   { label: 'Apprentis', path: '/apprentis', icon: <SchoolOutlined />, allowedRoles: ROUTE_ROLES.apprentices },
+  { label: 'Supervision', path: '/supervision', icon: <MonitorHeartOutlined />, allowedRoles: ROUTE_ROLES.supervision },
   {
     label: 'Tableau de bord',
     path: '/tableau-de-bord',
