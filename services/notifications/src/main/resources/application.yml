@@ -24,6 +24,17 @@ spring:
           multiplier: 2
   security:
     oauth2:
+      client:
+        # Service account (client credentials) used for /internal/** calls to other services.
+        registration:
+          service-account:
+            provider: keycloak
+            client-id: ${SERVICE_ACCOUNT_CLIENT_ID}
+            client-secret: ${SERVICE_ACCOUNT_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI}
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
@@ -39,7 +50,3 @@ sigl:
   apprentices:
     # Apprentis service, called on /internal/** with the service account (never through the gateway).
     base-url: ${APPRENTICES_BASE_URL}
-  service-account:
-    token-uri: ${KEYCLOAK_TOKEN_URI}
-    client-id: ${SERVICE_ACCOUNT_CLIENT_ID}
-    client-secret: ${SERVICE_ACCOUNT_CLIENT_SECRET}

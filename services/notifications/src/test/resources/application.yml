@@ -16,6 +16,16 @@ spring:
           initial-interval: 100ms
   security:
     oauth2:
+      client:
+        registration:
+          service-account:
+            provider: keycloak
+            client-id: notifications
+            client-secret: test-only
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://localhost/token
       resourceserver:
         jwt:
           issuer-uri: http://localhost/issuer
@@ -27,7 +37,3 @@ sigl:
     dead-letter-queue: notifications.dlq
   apprentices:
     base-url: http://localhost/apprentis
-  service-account:
-    token-uri: http://localhost/token
-    client-id: notifications
-    client-secret: test-only

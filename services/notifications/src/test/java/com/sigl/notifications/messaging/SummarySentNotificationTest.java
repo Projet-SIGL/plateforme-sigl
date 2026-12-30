@@ -3,6 +3,7 @@ package com.sigl.notifications.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import com.sigl.notifications.BrokerAndDatabaseTest;
 import com.sigl.notifications.application.SchoolContactDirectory;
 import com.sigl.notifications.domain.Notification;
 import com.sigl.notifications.infrastructure.NotificationRepository;
@@ -19,35 +20,12 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.containers.RabbitMQContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** E04 acceptance criteria, from the broker to MongoDB. The Apprentis service is replaced by a mock. */
-@SpringBootTest
-// The containers stop with this class: a cached context would keep reconnecting to them.
-@DirtiesContext
-@Testcontainers
-class SummarySentNotificationTest {
+class SummarySentNotificationTest extends BrokerAndDatabaseTest {
 
   private static final Duration TIMEOUT = Duration.ofSeconds(10);
-
-  @Container static final MongoDBContainer MONGO = new MongoDBContainer("mongo:7");
-
-  @Container
-  static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3-management");
-
-  @DynamicPropertySource
-  static void brokerAndDatabase(DynamicPropertyRegistry registry) {
-    registry.add("spring.data.mongodb.uri", () -> MONGO.getReplicaSetUrl("db-notifications"));
-    registry.add("spring.rabbitmq.addresses", RABBIT::getAmqpUrl);
-  }
 
   @MockitoBean private SchoolContactDirectory schoolContacts;
   @Autowired private RabbitTemplate rabbit;

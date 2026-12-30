@@ -11,7 +11,13 @@ import com.sigl.notifications.domain.NotFoundException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.time.Instant;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -23,9 +29,12 @@ class RestSchoolContactDirectoryTest {
 
   @BeforeEach
   void setUp() {
-    RestClient.Builder builder = RestClient.builder();
+    RestClient.Builder builder =
+        RestClient.builder()
+            .baseUrl("http://apprentices")
+            .requestInterceptor(InternalClientConfig.serviceAccountInterceptor(serviceAccountWithToken()));
     server = MockRestServiceServer.bindTo(builder).build();
-    directory = new RestSchoolContactDirectory(builder, () -> "service-token", "http://apprentices");
+    directory = new RestSchoolContactDirectory(builder.build());
   }
 
   @Test
@@ -55,5 +64,19 @@ class RestSchoolContactDirectoryTest {
         .andRespond(withResourceNotFound());
 
     assertThatThrownBy(() -> directory.contactUserIdsOf(school)).isInstanceOf(NotFoundException.class);
+  }
+
+  /** Stands for Keycloak: the client manager hands out a fixed service-account token. */
+  private static OAuth2AuthorizedClientManager serviceAccountWithToken() {
+    ClientRegistration registration =
+        ClientRegistration.withRegistrationId(InternalClientConfig.REGISTRATION_ID)
+            .clientId("notifications")
+            .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+            .tokenUri("http://keycloak/token")
+            .build();
+    OAuth2AccessToken token =
+        new OAuth2AccessToken(
+            OAuth2AccessToken.TokenType.BEARER, "service-token", Instant.now(), Instant.now().plusSeconds(300));
+    return request -> new OAuth2AuthorizedClient(registration, "notifications", token);
   }
 }
