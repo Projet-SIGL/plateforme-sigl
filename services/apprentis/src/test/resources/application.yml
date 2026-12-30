@@ -13,3 +13,11 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost/issuer
+
+sigl:
+  keycloak:
+    admin-users-uri: http://localhost/admin/realms/sigl/users
+  service-account:
+    token-uri: http://localhost/token
+    client-id: sigl-apprentis
+    client-secret: test

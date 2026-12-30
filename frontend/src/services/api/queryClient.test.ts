@@ -1,5 +1,6 @@
 import { MutationObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { SessionExpiredError } from '../auth/SessionExpiredError';
 import { ApiError } from './apiClient';
 import { createQueryClient, shouldRetry } from './queryClient';
 
@@ -13,6 +14,10 @@ describe('shouldRetry', () => {
   it('never retries client errors such as an expired session or a denied access', () => {
     expect(shouldRetry(0, new ApiError(401, 'unauthorized'))).toBe(false);
     expect(shouldRetry(0, new ApiError(403, 'forbidden'))).toBe(false);
+  });
+
+  it('never retries an expired session: the user is already sent to the login page', () => {
+    expect(shouldRetry(0, new SessionExpiredError(new Error('refresh failed')))).toBe(false);
   });
 
   it('retries server errors and network failures up to three times', () => {

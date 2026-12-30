@@ -1,26 +1,28 @@
 import type Keycloak from 'keycloak-js';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isRole, type Role } from '../../types/role';
-import { AuthContext, type AuthState } from './AuthContext';
+import { AuthContext, type AuthError, type AuthState } from './AuthContext';
+import { clearForcedLogin, recordForcedLogin, wasLoginForcedRecently } from './forcedLoginGuard';
 import { MIN_TOKEN_VALIDITY_SECONDS, startKeycloakSession } from './keycloakSession';
+import { SessionExpiredError } from './SessionExpiredError';
 
 interface SessionSnapshot {
   isInitialized: boolean;
-  isUnavailable: boolean;
   isAuthenticated: boolean;
+  error: AuthError | null;
   roles: readonly Role[];
   userName: string | undefined;
 }
 
 const NOT_INITIALIZED: SessionSnapshot = {
   isInitialized: false,
-  isUnavailable: false,
   isAuthenticated: false,
+  error: null,
   roles: [],
   userName: undefined,
 };
 
-const UNAVAILABLE: SessionSnapshot = { ...NOT_INITIALIZED, isInitialized: true, isUnavailable: true };
+const UNAVAILABLE: SessionSnapshot = { ...NOT_INITIALIZED, isInitialized: true, error: 'unavailable' };
 
 function readSession(client: Keycloak): SessionSnapshot {
   const isAuthenticated = client.authenticated === true;
@@ -32,8 +34,8 @@ function readSession(client: Keycloak): SessionSnapshot {
   const name: unknown = client.idTokenParsed?.name ?? client.idTokenParsed?.preferred_username;
   return {
     isInitialized: true,
-    isUnavailable: false,
     isAuthenticated: true,
+    error: null,
     roles,
     userName: typeof name === 'string' ? name : undefined,
   };
@@ -62,7 +64,11 @@ export function KeycloakProvider({ client, children }: KeycloakProviderProps) {
   }, [client, markUnavailable]);
 
   const login = useCallback(() => client.login().catch(markUnavailable), [client, markUnavailable]);
-  const logout = useCallback(() => client.logout({ redirectUri: window.location.origin }), [client]);
+  const logout = useCallback(() => {
+    clearForcedLogin();
+    return client.logout({ redirectUri: window.location.origin });
+  }, [client]);
+
   const getAccessToken = useCallback(async () => {
     try {
       await client.updateToken(MIN_TOKEN_VALIDITY_SECONDS);
@@ -70,17 +76,26 @@ export function KeycloakProvider({ client, children }: KeycloakProviderProps) {
       // The SSO session has ended (idle timeout, logout elsewhere): drop the stale tokens.
       client.clearToken();
       setSession(readSession(client));
-      throw error;
+      throw new SessionExpiredError(error);
     }
     if (!client.token) {
-      throw new Error('No access token: the user is not authenticated');
+      throw new SessionExpiredError(new Error('No access token: the user is not authenticated'));
     }
     return client.token;
   }, [client]);
 
+  const handleUnauthorized = useCallback(() => {
+    if (wasLoginForcedRecently()) {
+      setSession((current) => ({ ...current, error: 'session-rejected' }));
+      return;
+    }
+    recordForcedLogin();
+    void login();
+  }, [login]);
+
   const value = useMemo<AuthState>(
-    () => ({ ...session, login, logout, getAccessToken }),
-    [session, login, logout, getAccessToken],
+    () => ({ ...session, login, logout, getAccessToken, handleUnauthorized }),
+    [session, login, logout, getAccessToken, handleUnauthorized],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
