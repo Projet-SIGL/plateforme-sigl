@@ -3,11 +3,13 @@ package com.sigl.projets.api;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sigl.projets.domain.DuplicateResourceException;
 import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.NotFoundException;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +34,16 @@ class ApiExceptionHandlerTest {
       throw new NotFoundException("missing");
     }
 
+    @GetMapping("/duplicate")
+    void duplicate() {
+      throw new DuplicateResourceException("duplicate");
+    }
+
+    @GetMapping("/integrity")
+    void integrity() {
+      throw new DataIntegrityViolationException("unique constraint");
+    }
+
     @GetMapping("/conflict")
     void conflict() {
       throw new IllegalTransitionException("conflict");
@@ -47,5 +59,7 @@ class ApiExceptionHandlerTest {
     mvc.perform(get("/forbidden")).andExpect(status().isForbidden());
     mvc.perform(get("/missing")).andExpect(status().isNotFound());
     mvc.perform(get("/conflict")).andExpect(status().isConflict());
+    mvc.perform(get("/duplicate")).andExpect(status().isConflict());
+    mvc.perform(get("/integrity")).andExpect(status().isConflict());
   }
 }
