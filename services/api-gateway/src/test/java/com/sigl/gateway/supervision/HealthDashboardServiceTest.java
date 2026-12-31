@@ -3,7 +3,6 @@ package com.sigl.gateway.supervision;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.mockwebserver.MockResponse;
@@ -32,6 +31,27 @@ class HealthDashboardServiceTest {
     }
 
     @Test
+    void reportsDownWhenHealthEndpointReturnsAnEmptyBody() throws IOException {
+        MockWebServer emptyService = new MockWebServer();
+        emptyService.start();
+        try {
+            emptyService.enqueue(new MockResponse().setResponseCode(200));
+            HealthDashboardService service = new HealthDashboardService(
+                    WebClient.builder(), emptyService.url("/").toString(), healthyService.url("/").toString(),
+                    healthyService.url("/").toString(), healthyService.url("/").toString(),
+                    healthyService.url("/").toString(), healthyService.url("/").toString());
+
+            StepVerifier.create(service.getHealth().collectList())
+                    .assertNext(results -> assertThat(results)
+                            .filteredOn(result -> result.service().equals("apprentis"))
+                            .singleElement().extracting(ServiceHealth::status).isEqualTo("DOWN"))
+                    .verifyComplete();
+        } finally {
+            emptyService.shutdown();
+        }
+    }
+
+    @Test
     void returnsEachServiceStatusAndTimestampIndependently() throws InterruptedException {
         for (int i = 0; i < 5; i++) {
             healthyService.enqueue(new MockResponse().setHeader("Content-Type", "application/json")
@@ -45,7 +65,9 @@ class HealthDashboardServiceTest {
 
         StepVerifier.create(service.getHealth().collectList())
                 .assertNext(results -> {
-                    assertThat(results).hasSize(6);
+                    assertThat(results).extracting(ServiceHealth::service)
+                            .containsExactly("apprentis", "projets", "ressources", "reunions-documents",
+                                    "appreciations", "notifications");
                     assertThat(results).filteredOn(result -> result.service().equals("apprentis"))
                             .singleElement().satisfies(result -> {
                                 assertThat(result.status()).isEqualTo("UP");

@@ -2,6 +2,7 @@ package com.sigl.gateway.supervision;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,18 +28,19 @@ public class HealthDashboardService {
             @Value("${APPRECIATIONS_SERVICE_URL:http://localhost:8085}") String appreciationsUrl,
             @Value("${NOTIFICATIONS_SERVICE_URL:http://localhost:8086}") String notificationsUrl) {
         this.webClient = webClientBuilder.build();
-        this.serviceUrls = Map.of(
-                "apprentis", apprentisUrl,
-                "projets", projetsUrl,
-                "ressources", ressourcesUrl,
-                "reunions-documents", reunionsDocumentsUrl,
-                "appreciations", appreciationsUrl,
-                "notifications", notificationsUrl);
+        Map<String, String> urls = new LinkedHashMap<>();
+        urls.put("apprentis", apprentisUrl);
+        urls.put("projets", projetsUrl);
+        urls.put("ressources", ressourcesUrl);
+        urls.put("reunions-documents", reunionsDocumentsUrl);
+        urls.put("appreciations", appreciationsUrl);
+        urls.put("notifications", notificationsUrl);
+        this.serviceUrls = urls;
     }
 
     public Flux<ServiceHealth> getHealth() {
         return Flux.fromIterable(serviceUrls.entrySet())
-                .flatMap(entry -> check(entry.getKey(), entry.getValue()));
+                .flatMapSequential(entry -> check(entry.getKey(), entry.getValue()));
     }
 
     private Mono<ServiceHealth> check(String service, String baseUrl) {
@@ -48,6 +50,7 @@ public class HealthDashboardService {
                 .bodyToMono(JsonNode.class)
                 .timeout(Duration.ofSeconds(3))
                 .map(body -> result(service, body.path("status").asText(), Instant.now()))
+                .defaultIfEmpty(result(service, "DOWN", Instant.now()))
                 .onErrorResume(error -> Mono.just(result(service, "DOWN", Instant.now())));
     }
 
