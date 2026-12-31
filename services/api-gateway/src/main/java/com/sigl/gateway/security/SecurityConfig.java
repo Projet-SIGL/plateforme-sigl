@@ -72,7 +72,8 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> {
                     exchanges
                             .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                            .pathMatchers("/actuator/health", "/actuator/health/**").permitAll();
+                            .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                            .pathMatchers(HttpMethod.GET, "/api/supervision").hasRole("ADMIN");
                     // Turned off, the documentation paths fall to the final denyAll.
                     if (apiDocsEnabled) {
                         exchanges.pathMatchers(API_DOCS_PATHS).permitAll();

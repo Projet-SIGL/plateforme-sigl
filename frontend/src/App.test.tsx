@@ -68,6 +68,13 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Accès refusé' })).toBeInTheDocument();
   });
 
+  it('refuses the supervision page to a non-administrator', () => {
+    renderApp('/supervision', authState(['HR']));
+
+    expect(navigationLabels()).not.toContain('Supervision');
+    expect(screen.getByRole('heading', { name: 'Accès refusé' })).toBeInTheDocument();
+  });
+
   it('refuses the dashboard to an apprentice', () => {
     renderApp('/tableau-de-bord', authState(['APPRENTICE']));
 

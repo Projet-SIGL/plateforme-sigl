@@ -14,6 +14,7 @@ Single entry point of the React client (Spring Cloud Gateway, port 8080).
 - Answers `503` (not `401`) when Keycloak is unreachable and no token can be checked,
   so the client does not send the user back to the login page during an outage.
 - Never exposes the service-to-service routes `/internal/**` (`403`).
+- Provides `GET /api/supervision` to ADMIN only, aggregating each service's private `/actuator/health` endpoint; a failed or timed-out probe appears as `DOWN` without hiding other services.
 - Applies CORS for the React client origins (any request header, no credentials).
 - Publishes the API documentation of every service (T05): one Swagger UI at
   `/swagger-ui.html`, with a drop-down per service. The gateway routes

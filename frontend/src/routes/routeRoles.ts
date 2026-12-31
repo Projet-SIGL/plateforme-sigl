@@ -15,6 +15,7 @@ export const ROUTE_ROLES = {
   projectAssignment: ['PROJECT_MANAGER', 'ADMIN'],
   projectMeetings: ['PROJECT_MANAGER', 'APPRENTICE', 'COLLABORATOR', 'MASTER'],
   dashboard: ['HR', 'MANAGEMENT', 'ADMIN'],
+  supervision: ['ADMIN'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export function hasAnyRole(userRoles: readonly Role[], allowedRoles: readonly Role[]): boolean {

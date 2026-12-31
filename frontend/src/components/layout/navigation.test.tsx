@@ -6,6 +6,11 @@ describe('navigationItemsFor', () => {
     expect(navigationItemsFor([]).map((item) => item.path)).toEqual(['/']);
   });
 
+  it('offers exactly one supervision entry to administrators and none to HR', () => {
+    expect(navigationItemsFor(['ADMIN']).filter((item) => item.path === '/supervision')).toHaveLength(1);
+    expect(navigationItemsFor(['HR']).map((item) => item.path)).not.toContain('/supervision');
+  });
+
   it('never offers the projects to a school (R7)', () => {
     expect(navigationItemsFor(['SCHOOL']).map((item) => item.path)).not.toContain('/projets');
   });
