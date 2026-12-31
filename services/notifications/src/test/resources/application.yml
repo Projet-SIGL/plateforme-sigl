@@ -4,10 +4,28 @@ spring:
   data:
     mongodb:
       uri: mongodb://localhost:27017/test
+      auto-index-creation: true
   rabbitmq:
     addresses: amqp://guest:guest@localhost:5672
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 100ms
   security:
     oauth2:
+      client:
+        registration:
+          service-account:
+            provider: keycloak
+            client-id: notifications
+            client-secret: test-only
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://localhost/token
       resourceserver:
         jwt:
           issuer-uri: http://localhost/issuer
@@ -16,3 +34,6 @@ sigl:
   messaging:
     exchange: sigl.events
     queue: notifications
+    dead-letter-queue: notifications.dlq
+  apprentices:
+    base-url: http://localhost/apprentis
