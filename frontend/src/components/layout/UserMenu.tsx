@@ -1,6 +1,8 @@
 import Logout from '@mui/icons-material/Logout';
+import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import { Avatar, Box, ButtonBase, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
 import { useId, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { ROLE_LABELS } from '../../types/role';
 
@@ -16,6 +18,7 @@ function initials(name: string): string {
 /** Name and roles of the signed-in user, with the logout action (mock-up header). */
 export function UserMenu() {
   const { userName, roles, logout } = useAuth();
+  const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const displayName = userName ?? 'Utilisateur';
@@ -52,6 +55,19 @@ export function UserMenu() {
             {roleText}
           </Typography>
         </Box>
+        {roles.includes('APPRENTICE') && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              void navigate('/apprentis/moi');
+            }}
+          >
+            <ListItemIcon>
+              <PersonOutlined fontSize="small" />
+            </ListItemIcon>
+            Mon profil
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             setAnchor(null);
