@@ -11,9 +11,14 @@ Node.js 24 (see `.nvmrc`; `nvm use` picks it up). The development server always 
 ## Configuration
 
 Copy `.env.example` to `.env.local` (ignored by Git) before `npm run dev`: the application stops at
-startup if a variable is missing. The defaults match the local stack of `infra/` (Keycloak on port
-8180, realm `sigl`, public client `sigl-frontend`). These values are public; never put a secret in a
-`VITE_` variable, since Vite copies them into the bundle.
+startup if a variable is missing. The defaults target the local stack of `infra/` (Keycloak on port
+8180, API gateway on port 8081, realm `sigl`, public client `sigl-frontend`). For the Vite dev
+server, use `http://localhost:5173` in Keycloak and include it in the gateway CORS allowlist;
+`infra/docker-compose.yml` defaults already allow both Vite (5173) and the Docker frontend (8080).
+The Docker image uses the relative API URL `/api`, so browser calls go through the Nginx same-origin
+proxy to the gateway. Staging continues to inject its HTTPS `VITE_API_BASE_URL` at build time. Vite
+development uses the direct gateway URL from this file. These values are public; never put a secret in
+a `VITE_` variable, since Vite copies them into the bundle.
 
 ## Authentication
 
