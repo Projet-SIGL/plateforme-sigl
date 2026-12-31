@@ -1,0 +1,129 @@
+name: Deploy Azure staging
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, publish and deploy staging
+    if: ${{ vars.AZURE_STAGING_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      FRONTEND_APP: ${{ vars.STAGING_FRONTEND_APP }}
+      GATEWAY_APP: ${{ vars.STAGING_GATEWAY_APP }}
+      APPRENTIS_APP: ${{ vars.STAGING_APPRENTIS_APP }}
+      PROJETS_APP: ${{ vars.STAGING_PROJETS_APP }}
+      FRONTEND_URL: ${{ vars.STAGING_FRONTEND_URL }}
+      GATEWAY_HEALTH_URL: ${{ vars.STAGING_GATEWAY_HEALTH_URL }}
+      KEYCLOAK_URL: ${{ vars.STAGING_KEYCLOAK_URL }}
+      KEYCLOAK_REALM: ${{ vars.STAGING_KEYCLOAK_REALM }}
+      KEYCLOAK_CLIENT_ID: ${{ vars.STAGING_KEYCLOAK_CLIENT_ID }}
+      API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+      EXTRA_HEALTH_URLS: ${{ vars.STAGING_EXTRA_HEALTH_URLS }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate configuration and containerized scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID ACR_NAME RESOURCE_GROUP FRONTEND_APP GATEWAY_APP APPRENTIS_APP PROJETS_APP FRONTEND_URL GATEWAY_HEALTH_URL KEYCLOAK_URL KEYCLOAK_REALM KEYCLOAK_CLIENT_ID API_BASE_URL; do
+            if [[ -z "${!name//[[:space:]]/}" ]]; then
+              echo "::error::Missing repository variable: $name"
+              exit 1
+            fi
+          done
+          for name in FRONTEND_URL GATEWAY_HEALTH_URL KEYCLOAK_URL API_BASE_URL; do
+            if [[ "${!name}" != https://* ]]; then
+              echo "::error::$name must be a verified HTTPS URL"
+              exit 1
+            fi
+          done
+          # This issue currently deploys the four images delivered by #49.
+          # Fail closed if any expected Dockerfile disappears; add future services deliberately.
+          for file in frontend/Dockerfile services/api-gateway/Dockerfile services/apprentis/Dockerfile services/projets/Dockerfile; do
+            test -f "$file" || { echo "::error::Missing $file; merge/fix #49 before deploying."; exit 1; }
+          done
+          echo "Validated four-image staging scope for $IMAGE_TAG"
+
+      - name: Sign in to Azure with GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to Azure Container Registry
+        shell: bash
+        run: az acr login --name "$ACR_NAME"
+
+      - name: Build and push immutable commit-SHA images
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry="${ACR_NAME}.azurecr.io"
+          docker build -f frontend/Dockerfile \
+            --build-arg VITE_KEYCLOAK_URL="$KEYCLOAK_URL" \
+            --build-arg VITE_KEYCLOAK_REALM="$KEYCLOAK_REALM" \
+            --build-arg VITE_KEYCLOAK_CLIENT_ID="$KEYCLOAK_CLIENT_ID" \
+            --build-arg VITE_API_BASE_URL="$API_BASE_URL" \
+            -t "$registry/sigl-frontend:$IMAGE_TAG" frontend
+          docker build -f services/api-gateway/Dockerfile -t "$registry/sigl-api-gateway:$IMAGE_TAG" services/api-gateway
+          docker build -f services/apprentis/Dockerfile -t "$registry/sigl-apprentis:$IMAGE_TAG" services/apprentis
+          docker build -f services/projets/Dockerfile -t "$registry/sigl-projets:$IMAGE_TAG" services/projets
+          docker push "$registry/sigl-frontend:$IMAGE_TAG"
+          docker push "$registry/sigl-api-gateway:$IMAGE_TAG"
+          docker push "$registry/sigl-apprentis:$IMAGE_TAG"
+          docker push "$registry/sigl-projets:$IMAGE_TAG"
+
+      - name: Update pre-provisioned staging Container Apps
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry="${ACR_NAME}.azurecr.io"
+          az containerapp update --name "$FRONTEND_APP" --resource-group "$RESOURCE_GROUP" --image "$registry/sigl-frontend:$IMAGE_TAG"
+          az containerapp update --name "$GATEWAY_APP" --resource-group "$RESOURCE_GROUP" --image "$registry/sigl-api-gateway:$IMAGE_TAG"
+          az containerapp update --name "$APPRENTIS_APP" --resource-group "$RESOURCE_GROUP" --image "$registry/sigl-apprentis:$IMAGE_TAG"
+          az containerapp update --name "$PROJETS_APP" --resource-group "$RESOURCE_GROUP" --image "$registry/sigl-projets:$IMAGE_TAG"
+
+      - name: Smoke test frontend, Keycloak and public gateway health
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "$FRONTEND_URL" >/dev/null
+          realm_url="${KEYCLOAK_URL%/}/realms/${KEYCLOAK_REALM}/.well-known/openid-configuration"
+          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "$realm_url" >/dev/null
+          urls=("$GATEWAY_HEALTH_URL")
+          if [[ -n "${EXTRA_HEALTH_URLS//[[:space:]]/}" ]]; then
+            IFS=',' read -r -a extra <<< "$EXTRA_HEALTH_URLS"
+            for url in "${extra[@]}"; do
+              url="${url//[[:space:]]/}"
+              [[ -n "$url" ]] && urls+=("$url")
+            done
+          fi
+          for url in "${urls[@]}"; do
+            [[ "$url" == https://* ]] || { echo "::error::Health URL must use HTTPS: $url"; exit 1; }
+            echo "Checking $url"
+            body="$(curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "$url")"
+            grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"' <<< "$body" || {
+              echo "::error::Health response did not contain status UP: $url"; exit 1;
+            }
+          done
+          echo "Staging smoke checks passed for $IMAGE_TAG"
