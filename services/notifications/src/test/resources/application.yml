@@ -37,3 +37,6 @@ sigl:
     dead-letter-queue: notifications.dlq
   apprentices:
     base-url: http://localhost/apprentis
+  reminders:
+    # "-" turns the scheduled task off: tests call the service themselves.
+    cron: "-"

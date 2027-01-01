@@ -53,6 +53,20 @@ class MessagingConfig {
         .with(RoutingKeys.MEETING_SCHEDULED);
   }
 
+  @Bean
+  Binding upcomingMilestoneBinding(Queue notificationsQueue, TopicExchange eventsExchange) {
+    return BindingBuilder.bind(notificationsQueue)
+        .to(eventsExchange)
+        .with(RoutingKeys.MILESTONE_UPCOMING);
+  }
+
+  @Bean
+  Binding assignmentDecidedBinding(Queue notificationsQueue, TopicExchange eventsExchange) {
+    return BindingBuilder.bind(notificationsQueue)
+        .to(eventsExchange)
+        .with(RoutingKeys.ASSIGNMENT_DECIDED);
+  }
+
   /** Event payloads are JSON (Part 2 §4). */
   @Bean
   MessageConverter jsonMessageConverter() {
