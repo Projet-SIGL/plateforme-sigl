@@ -1,5 +1,6 @@
 package com.sigl.notifications.application;
 
+import com.sigl.notifications.domain.ChannelChoice;
 import com.sigl.notifications.domain.Notification;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,7 +39,13 @@ public class SummaryNotificationService {
     for (UUID contactUserId : schoolContacts.contactUserIdsOf(schoolId)) {
       notifications.saveOnce(
           new Notification(
-              contactUserId, eventId, SUMMARY_SENT_EVENT_TYPE, SUMMARY_SENT_MESSAGE, link, now));
+              contactUserId,
+              eventId,
+              SUMMARY_SENT_EVENT_TYPE,
+              SUMMARY_SENT_MESSAGE,
+              link,
+              now,
+              ChannelChoice.PLATFORM_ONLY));
     }
   }
 }

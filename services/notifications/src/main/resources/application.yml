@@ -22,6 +22,20 @@ spring:
           max-attempts: 3
           initial-interval: 1s
           multiplier: 2
+  mail:
+    # Mailpit locally, a real relay elsewhere. User name and password stay empty without authentication.
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:false}
+      # No timeout by default: a silent relay would block the consumer of every event.
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   security:
     oauth2:
       client:
@@ -39,6 +53,12 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
 
+management:
+  health:
+    mail:
+      # A relay outage only delays e-mails; it must not mark the whole service as down.
+      enabled: false
+
 sigl:
   messaging:
     # Topic exchange shared by every service; routing keys are listed in Part 2 §4 of the specification.
@@ -50,3 +70,10 @@ sigl:
   apprentices:
     # Apprentis service, called on /internal/** with the service account (never through the gateway).
     base-url: ${APPRENTICES_BASE_URL}
+  keycloak:
+    # Admin API users endpoint of the realm, e.g. http://keycloak:8080/admin/realms/sigl/users
+    admin-users-uri: ${KEYCLOAK_ADMIN_USERS_URI}
+  email:
+    from: ${SMTP_FROM}
+    # Public address of the client, for the links in e-mails.
+    frontend-url: ${FRONTEND_URL}

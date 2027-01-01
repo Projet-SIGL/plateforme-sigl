@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sigl.notifications.BrokerAndDatabaseTest;
+import com.sigl.notifications.domain.ChannelChoice;
 import com.sigl.notifications.domain.Notification;
 import com.sigl.notifications.infrastructure.NotificationPreferencesRepository;
 import com.sigl.notifications.infrastructure.NotificationRepository;
@@ -157,11 +158,28 @@ class NotificationApiTest extends BrokerAndDatabaseTest {
     return jwt().jwt(token -> token.subject(userId.toString()));
   }
 
+  @Test
+  void hidesANotificationWantedByEmailOnly() throws Exception {
+    stored(user, "evt-email-only", "2027-02-01T09:00:00Z", new ChannelChoice(false, true));
+
+    mvc.perform(get("/api/notifications").with(as(user))).andExpect(jsonPath("$").isEmpty());
+  }
+
   private String stored(UUID recipient, String eventId, String createdAt) {
+    return stored(recipient, eventId, createdAt, ChannelChoice.PLATFORM_ONLY);
+  }
+
+  private String stored(UUID recipient, String eventId, String createdAt, ChannelChoice channels) {
     return notifications
         .save(
             new Notification(
-                recipient, eventId, "RéunionPlanifiée", eventId, "/projets", Instant.parse(createdAt)))
+                recipient,
+                eventId,
+                "RéunionPlanifiée",
+                eventId,
+                "/projets",
+                Instant.parse(createdAt),
+                channels))
         .getId();
   }
 }

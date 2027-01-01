@@ -15,15 +15,22 @@ class NotificationStore {
     this.notifications = notifications;
   }
 
-  void saveOnce(Notification notification) {
-    if (notifications.existsByEventIdAndRecipientId(
-        notification.getEventId(), notification.getRecipientId())) {
-      return;
-    }
+  /** Returns the notification already stored for this event and recipient, if any. */
+  Notification saveOnce(Notification notification) {
+    String eventId = notification.getEventId();
+    return notifications
+        .findByEventIdAndRecipientId(eventId, notification.getRecipientId())
+        .orElseGet(() -> insert(notification));
+  }
+
+  private Notification insert(Notification notification) {
     try {
-      notifications.save(notification);
+      return notifications.save(notification);
     } catch (DuplicateKeyException concurrentDelivery) {
       // Another consumer stored the same notification between the check and the insert.
+      return notifications
+          .findByEventIdAndRecipientId(notification.getEventId(), notification.getRecipientId())
+          .orElseThrow(() -> concurrentDelivery);
     }
   }
 }

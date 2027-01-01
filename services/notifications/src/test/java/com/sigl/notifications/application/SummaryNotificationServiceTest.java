@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,8 @@ class SummaryNotificationServiceTest {
   @Test
   void skipsContactsAlreadyNotifiedForTheSameEvent() {
     when(schoolContacts.contactUserIdsOf(school)).thenReturn(List.of(tutor, registrar));
-    when(notifications.existsByEventIdAndRecipientId(EVENT_ID, tutor)).thenReturn(true);
+    when(notifications.findByEventIdAndRecipientId(EVENT_ID, tutor))
+        .thenReturn(Optional.of(mock(Notification.class)));
 
     service.notifySummarySent(EVENT_ID, apprentice, school);
 
@@ -77,6 +79,8 @@ class SummaryNotificationServiceTest {
   @Test
   void ignoresANotificationStoredConcurrentlyByAnotherDelivery() {
     when(schoolContacts.contactUserIdsOf(school)).thenReturn(List.of(tutor, registrar));
+    when(notifications.findByEventIdAndRecipientId(EVENT_ID, tutor))
+        .thenReturn(Optional.empty(), Optional.of(mock(Notification.class)));
     when(notifications.save(any()))
         .thenThrow(new DuplicateKeyException("event_recipient"))
         .thenAnswer(invocation -> invocation.getArgument(0));

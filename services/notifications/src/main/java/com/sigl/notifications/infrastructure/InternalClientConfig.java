@@ -50,6 +50,19 @@ class InternalClientConfig {
         .build();
   }
 
+  /** The Keycloak admin API, read with the same service account (role view-users). */
+  @Bean
+  RestClient keycloakUsersClient(
+      RestClient.Builder builder,
+      OAuth2AuthorizedClientManager serviceAccountClientManager,
+      @Value("${sigl.keycloak.admin-users-uri}") String adminUsersUri) {
+    return builder
+        .clone()
+        .baseUrl(adminUsersUri)
+        .requestInterceptor(serviceAccountInterceptor(serviceAccountClientManager))
+        .build();
+  }
+
   static OAuth2ClientHttpRequestInterceptor serviceAccountInterceptor(
       OAuth2AuthorizedClientManager manager) {
     OAuth2ClientHttpRequestInterceptor interceptor = new OAuth2ClientHttpRequestInterceptor(manager);

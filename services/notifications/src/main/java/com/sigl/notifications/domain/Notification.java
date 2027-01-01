@@ -25,10 +25,21 @@ public class Notification {
   private boolean read;
   private Instant createdAt;
 
+  /** False when the user only wants the e-mail: the document then only prevents duplicates. */
+  private boolean inPlatform;
+
+  private EmailStatus emailStatus;
+
   protected Notification() {}
 
   public Notification(
-      UUID recipientId, String eventId, String eventType, String message, String link, Instant createdAt) {
+      UUID recipientId,
+      String eventId,
+      String eventType,
+      String message,
+      String link,
+      Instant createdAt,
+      ChannelChoice channels) {
     this.recipientId = recipientId;
     this.eventId = eventId;
     this.eventType = eventType;
@@ -36,6 +47,8 @@ public class Notification {
     this.link = link;
     this.read = false;
     this.createdAt = createdAt;
+    this.inPlatform = channels.inPlatform();
+    this.emailStatus = channels.email() ? EmailStatus.PENDING : EmailStatus.NOT_REQUESTED;
   }
 
   public String getId() {
@@ -72,5 +85,13 @@ public class Notification {
 
   public Instant getCreatedAt() {
     return createdAt;
+  }
+
+  public boolean isInPlatform() {
+    return inPlatform;
+  }
+
+  public EmailStatus getEmailStatus() {
+    return emailStatus;
   }
 }

@@ -14,6 +14,9 @@ spring:
           enabled: true
           max-attempts: 3
           initial-interval: 100ms
+  mail:
+    host: localhost
+    port: 1025
   security:
     oauth2:
       client:
@@ -37,3 +40,13 @@ sigl:
     dead-letter-queue: notifications.dlq
   apprentices:
     base-url: http://localhost/apprentis
+  keycloak:
+    admin-users-uri: http://localhost/admin/realms/sigl/users
+  email:
+    from: no-reply@sigl.example.invalid
+    frontend-url: http://localhost:5173
+
+management:
+  health:
+    mail:
+      enabled: false
