@@ -50,3 +50,6 @@ sigl:
   apprentices:
     # Apprentis service, called on /internal/** with the service account (never through the gateway).
     base-url: ${APPRENTICES_BASE_URL}
+  reminders:
+    # Hourly from 07:00 to 09:00 (Paris): the later runs only send what an earlier one could not.
+    cron: "0 0 7-9 * * *"
