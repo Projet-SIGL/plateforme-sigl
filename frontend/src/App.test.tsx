@@ -10,6 +10,9 @@ import type { Role } from './types/role';
 vi.mock('./pages/ProjectPage', () => ({
   ProjectPage: ({ projectId }: { projectId: string }) => <h1>Project {projectId}</h1>,
 }));
+vi.mock('./pages/NotificationPreferencesPage', () => ({
+  NotificationPreferencesPage: () => <h1>Notification preferences</h1>,
+}));
 
 function authState(roles: Role[], overrides: Partial<AuthState> = {}): AuthState {
   return {
@@ -130,6 +133,15 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Se déconnecter' }));
 
     expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the notification preferences from the account menu, whatever the role', async () => {
+    renderApp('/', authState(['SCHOOL']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Compte de Sophie Laurent' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mes notifications' }));
+
+    expect(await screen.findByRole('heading', { name: 'Notification preferences' })).toBeInTheDocument();
   });
 
   it('switches between the light and dark schemes', () => {
