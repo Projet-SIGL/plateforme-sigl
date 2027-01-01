@@ -12,8 +12,27 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  rabbitmq:
+    # amqp://user:password@host:5672/vhost (RabbitMQ locally; Azure Service Bus on Azure, see Part 5)
+    addresses: ${RABBITMQ_URL}
+    template:
+      # A short broker outage must not lose the events of the day.
+      retry:
+        enabled: true
+        max-attempts: 5
+        initial-interval: 2s
+        multiplier: 2
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
+
+sigl:
+  messaging:
+    # Topic exchange shared by every service; routing keys are listed in Part 2 §4 of the specification.
+    exchange: sigl.events
+  upcoming-milestones:
+    # Runs before the daily task of the Notifications service (07:00).
+    cron: "0 0 6 * * *"
+    zone: Europe/Paris

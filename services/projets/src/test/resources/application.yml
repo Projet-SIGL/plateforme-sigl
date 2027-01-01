@@ -13,3 +13,13 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost/issuer
+  rabbitmq:
+    addresses: amqp://guest:guest@localhost:5672
+
+sigl:
+  messaging:
+    exchange: sigl.events
+  upcoming-milestones:
+    # "-" turns the scheduled task off: tests call the service themselves.
+    cron: "-"
+    zone: Europe/Paris
