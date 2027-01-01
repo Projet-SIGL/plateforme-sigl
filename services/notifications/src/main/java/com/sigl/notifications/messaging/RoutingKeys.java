@@ -4,6 +4,7 @@ package com.sigl.notifications.messaging;
 final class RoutingKeys {
 
   static final String SUMMARY_SENT = "fiche-synthese.transmise";
+  static final String MEETING_SCHEDULED = "reunion.planifiee";
 
   private RoutingKeys() {}
 }

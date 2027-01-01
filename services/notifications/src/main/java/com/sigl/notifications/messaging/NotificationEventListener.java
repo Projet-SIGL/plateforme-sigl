@@ -2,6 +2,7 @@ package com.sigl.notifications.messaging;
 
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sigl.notifications.application.MeetingNotificationService;
 import com.sigl.notifications.application.SummaryNotificationService;
 import java.io.IOException;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -19,31 +20,50 @@ class NotificationEventListener {
 
   private final ObjectMapper objectMapper;
   private final SummaryNotificationService summaryNotifications;
-  private final JavaType summarySentType;
+  private final MeetingNotificationService meetingNotifications;
 
-  NotificationEventListener(ObjectMapper objectMapper, SummaryNotificationService summaryNotifications) {
+  NotificationEventListener(
+      ObjectMapper objectMapper,
+      SummaryNotificationService summaryNotifications,
+      MeetingNotificationService meetingNotifications) {
     this.objectMapper = objectMapper;
     this.summaryNotifications = summaryNotifications;
-    this.summarySentType =
-        objectMapper.getTypeFactory().constructParametricType(EventEnvelope.class, SummarySentData.class);
+    this.meetingNotifications = meetingNotifications;
   }
 
   @RabbitListener(queues = "${sigl.messaging.queue}")
   void onEvent(Message message) {
     String routingKey = message.getMessageProperties().getReceivedRoutingKey();
-    if (RoutingKeys.SUMMARY_SENT.equals(routingKey)) {
-      EventEnvelope<SummarySentData> event = read(message, summarySentType);
-      SummarySentData data = event.data();
-      if (data.apprenticeId() == null || data.schoolId() == null) {
-        throw new AmqpRejectAndDontRequeueException("FicheSyntheseTransmise without apprentiId or ecoleId");
-      }
-      summaryNotifications.notifySummarySent(event.eventId(), data.apprenticeId(), data.schoolId());
-      return;
+    switch (routingKey) {
+      case RoutingKeys.SUMMARY_SENT -> onSummarySent(read(message, SummarySentData.class));
+      case RoutingKeys.MEETING_SCHEDULED ->
+          onMeetingScheduled(read(message, MeetingScheduledData.class));
+      default ->
+          throw new AmqpRejectAndDontRequeueException("No handler for routing key " + routingKey);
     }
-    throw new AmqpRejectAndDontRequeueException("No handler for routing key " + routingKey);
   }
 
-  private <T> EventEnvelope<T> read(Message message, JavaType type) {
+  private void onSummarySent(EventEnvelope<SummarySentData> event) {
+    SummarySentData data = event.data();
+    if (data.apprenticeId() == null || data.schoolId() == null) {
+      throw new AmqpRejectAndDontRequeueException("FicheSyntheseTransmise without apprentiId or ecoleId");
+    }
+    summaryNotifications.notifySummarySent(event.eventId(), data.apprenticeId(), data.schoolId());
+  }
+
+  private void onMeetingScheduled(EventEnvelope<MeetingScheduledData> event) {
+    MeetingScheduledData data = event.data();
+    if (data.projectId() == null || data.participantIds() == null || data.startAt() == null) {
+      throw new AmqpRejectAndDontRequeueException(
+          "RéunionPlanifiée without projetId, participants or debut");
+    }
+    meetingNotifications.notifyMeetingScheduled(
+        event.eventId(), data.projectId(), data.participantIds(), data.startAt());
+  }
+
+  private <T> EventEnvelope<T> read(Message message, Class<T> dataType) {
+    JavaType type =
+        objectMapper.getTypeFactory().constructParametricType(EventEnvelope.class, dataType);
     EventEnvelope<T> event;
     try {
       event = objectMapper.readValue(message.getBody(), type);

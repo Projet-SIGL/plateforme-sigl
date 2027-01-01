@@ -7,28 +7,19 @@ import com.sigl.notifications.BrokerAndDatabaseTest;
 import com.sigl.notifications.application.SchoolContactDirectory;
 import com.sigl.notifications.domain.Notification;
 import com.sigl.notifications.infrastructure.NotificationRepository;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Message;
-import org.springframework.amqp.core.MessageBuilder;
-import org.springframework.amqp.core.MessageProperties;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** E04 acceptance criteria, from the broker to MongoDB. The Apprentis service is replaced by a mock. */
 class SummarySentNotificationTest extends BrokerAndDatabaseTest {
 
-  private static final Duration TIMEOUT = Duration.ofSeconds(10);
-
   @MockitoBean private SchoolContactDirectory schoolContacts;
-  @Autowired private RabbitTemplate rabbit;
   @Autowired private AmqpAdmin amqpAdmin;
   @Autowired private NotificationRepository notifications;
 
@@ -96,25 +87,6 @@ class SummarySentNotificationTest extends BrokerAndDatabaseTest {
     Message dead = rabbit.receive("notifications.dlq", TIMEOUT.toMillis());
     assertThat(dead).isNotNull();
     assertThat(notifications.count()).isZero();
-  }
-
-  private static void waitUntil(BooleanSupplier condition) throws InterruptedException {
-    long deadline = System.nanoTime() + TIMEOUT.toNanos();
-    while (!condition.getAsBoolean()) {
-      assertThat(System.nanoTime()).as("condition met within %s", TIMEOUT).isLessThan(deadline);
-      Thread.sleep(50);
-    }
-  }
-
-  private void publish(String routingKey, String json) {
-    MessageProperties properties = new MessageProperties();
-    properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
-    rabbit.send(
-        "sigl.events",
-        routingKey,
-        MessageBuilder.withBody(json.getBytes(StandardCharsets.UTF_8))
-            .andProperties(properties)
-            .build());
   }
 
   private String summarySent(String eventId, UUID schoolId) {
