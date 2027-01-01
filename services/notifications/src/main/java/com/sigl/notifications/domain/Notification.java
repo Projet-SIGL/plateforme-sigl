@@ -13,6 +13,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document("notifications")
 @CompoundIndex(name = "event_recipient", def = "{'eventId': 1, 'recipientId': 1}", unique = true)
+@CompoundIndex(name = "recipient_latest", def = "{'recipientId': 1, 'createdAt': -1}")
 public class Notification {
 
   @Id private String id;
@@ -63,6 +64,10 @@ public class Notification {
 
   public boolean isRead() {
     return read;
+  }
+
+  public void markRead() {
+    this.read = true;
   }
 
   public Instant getCreatedAt() {

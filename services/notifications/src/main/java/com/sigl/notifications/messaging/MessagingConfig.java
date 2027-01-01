@@ -46,6 +46,13 @@ class MessagingConfig {
     return BindingBuilder.bind(notificationsQueue).to(eventsExchange).with(RoutingKeys.SUMMARY_SENT);
   }
 
+  @Bean
+  Binding meetingScheduledBinding(Queue notificationsQueue, TopicExchange eventsExchange) {
+    return BindingBuilder.bind(notificationsQueue)
+        .to(eventsExchange)
+        .with(RoutingKeys.MEETING_SCHEDULED);
+  }
+
   /** Event payloads are JSON (Part 2 §4). */
   @Bean
   MessageConverter jsonMessageConverter() {

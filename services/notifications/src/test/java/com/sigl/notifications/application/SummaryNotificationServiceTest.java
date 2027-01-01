@@ -40,7 +40,7 @@ class SummaryNotificationServiceTest {
     notifications = mock(NotificationRepository.class);
     service =
         new SummaryNotificationService(
-            schoolContacts, notifications, Clock.fixed(NOW, ZoneOffset.UTC));
+            schoolContacts, new NotificationStore(notifications), Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Test
