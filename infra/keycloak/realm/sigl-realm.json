@@ -99,7 +99,9 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "fullScopeAllowed": false
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"],
+      "optionalClientScopes": []
     }
   ],
   "scopeMappings": [
@@ -107,7 +109,8 @@
   ],
   "clientScopeMappings": {
     "realm-management": [
-      { "client": "sigl-apprentis", "roles": ["view-users"] }
+      { "client": "sigl-apprentis", "roles": ["view-users"] },
+      { "client": "sigl-notifications", "roles": ["view-users"] }
     ]
   },
   "users": [
@@ -121,7 +124,8 @@
       "username": "service-account-sigl-notifications",
       "enabled": true,
       "serviceAccountClientId": "sigl-notifications",
-      "realmRoles": ["INTERNAL_SERVICE"]
+      "realmRoles": ["INTERNAL_SERVICE"],
+      "clientRoles": { "realm-management": ["view-users"] }
     }
   ]
 }

@@ -27,9 +27,10 @@ at startup from this folder.
   the names.
 - Client `sigl-notifications`: confidential client, client credentials grant only
   (no browser flow, no password grant). Its service account has the
-  `INTERNAL_SERVICE` role; its tokens do not carry the `sigl-api` audience, so the
-  gateway refuses them. The Notifications service uses it to call
-  `/internal/ecoles/{id}/contacts` on Apprentis.
+  `INTERNAL_SERVICE` role and `view-users` of `realm-management` (read only); its tokens
+  do not carry the `sigl-api` audience, so the gateway refuses them. The Notifications
+  service uses it to call `/internal/ecoles/{id}/contacts` on Apprentis and to read the
+  e-mail address of the users it writes to (U04, #101).
 - Password policy: 12 characters, one upper case, one lower case, one digit, not the
   user name or e-mail. Brute-force protection: temporary lockout after 5 failures.
 - Self-registration is off: accounts are created by an administrator in the Keycloak
