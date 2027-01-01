@@ -23,7 +23,8 @@ function inBatches<T>(items: readonly T[], size: number): T[][] {
 
 /**
  * Names of the given accounts, sorted by last name then first name. Unknown ids are absent
- * from the result. Nothing is requested for an empty list.
+ * from the result. An empty list settles at once on an empty result, without a request: a
+ * disabled query would stay pending forever in TanStack Query v5.
  */
 export function useEmployeeNames(userIds: readonly string[]) {
   const request = useApiClient();
@@ -31,9 +32,11 @@ export function useEmployeeNames(userIds: readonly string[]) {
   const ids = [...new Set(userIds)].sort();
   return useQuery({
     queryKey: ['employes', ids],
-    enabled: ids.length > 0,
     staleTime: NAMES_STALE_TIME_MS,
     queryFn: async () => {
+      if (ids.length === 0) {
+        return [];
+      }
       const batches = await Promise.all(
         inBatches(ids, MAX_USER_IDS_PER_REQUEST).map((batch) =>
           request<EmployeeName[]>(employeeNamesPath(batch)),
@@ -45,7 +48,8 @@ export function useEmployeeNames(userIds: readonly string[]) {
   });
 }
 
-const collator = new Intl.Collator('fr', { sensitivity: 'base' });
+// Default sensitivity, like the service's java.text.Collator for Locale.FRENCH (tertiary strength).
+const collator = new Intl.Collator('fr');
 
 function compareNullable(a: string | null, b: string | null): number {
   if (a === b) return 0;
@@ -54,7 +58,19 @@ function compareNullable(a: string | null, b: string | null): number {
   return collator.compare(a, b);
 }
 
-/** Same order as the service: last name, then first name, accounts without a name last. */
+function compareIds(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/**
+ * Same order as the Apprentis service (EmployeeNameService.BY_NAME): last name, then first
+ * name, in French order with accounts without a name last, then the id compared as a string.
+ */
 export function compareByName(a: EmployeeName, b: EmployeeName): number {
-  return compareNullable(a.lastName, b.lastName) || compareNullable(a.firstName, b.firstName);
+  return (
+    compareNullable(a.lastName, b.lastName) ||
+    compareNullable(a.firstName, b.firstName) ||
+    compareIds(a.userId, b.userId)
+  );
 }

@@ -1,0 +1,128 @@
+# Build and test only the modules changed in a pull request.
+# No paths filter on pull_request: the named checks must be reported every time.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint, build, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect frontend changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" != "pull_request" ]] || ! git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- frontend/; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.frontend == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run ESLint
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build the frontend and type-check TypeScript
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run frontend tests
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: npm test
+
+      - name: Check theme colour contrast
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: npm run check:contrast
+
+  api-services:
+    name: API Services (Maven verify)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect changed Maven services
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed_services=""
+          for pom in services/*/pom.xml; do
+            [[ -f "$pom" ]] || continue
+            service="${pom%/pom.xml}"
+            if [[ "$EVENT_NAME" != "pull_request" ]] || ! git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$service/"; then
+              changed_services+="${service}"$'\n'
+            fi
+          done
+          if [[ -n "$changed_services" ]]; then
+            echo "services=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "service_paths<<EOF"
+              printf '%s' "$changed_services"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "services=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Java 21
+        if: steps.changes.outputs.services == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verify changed services
+        if: steps.changes.outputs.services == 'true'
+        env:
+          SERVICE_PATHS: ${{ steps.changes.outputs.service_paths }}
+        run: |
+          while IFS= read -r service; do
+            [[ -n "$service" ]] || continue
+            echo "::group::$service"
+            mvn --batch-mode --no-transfer-progress -f "$service/pom.xml" verify
+            echo "::endgroup::"
+          done <<< "$SERVICE_PATHS"

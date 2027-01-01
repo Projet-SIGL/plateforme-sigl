@@ -24,6 +24,9 @@ spring:
       read-timeout: 3s
 
 sigl:
+  employees:
+    # Time limit for a whole GET /api/employes batch (the lookups run in parallel); 503 beyond it.
+    batch-timeout: 5s
   keycloak:
     # Admin API users endpoint of the realm, e.g. http://keycloak:8080/admin/realms/sigl/users
     admin-users-uri: ${KEYCLOAK_ADMIN_USERS_URI}

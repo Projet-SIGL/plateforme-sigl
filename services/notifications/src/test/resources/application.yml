@@ -1,0 +1,18 @@
+# Test configuration: MongoDB and RabbitMQ come from Testcontainers (see NotificationsApplicationTest);
+# no real Keycloak is contacted.
+spring:
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/test
+  rabbitmq:
+    addresses: amqp://guest:guest@localhost:5672
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost/issuer
+
+sigl:
+  messaging:
+    exchange: sigl.events
+    queue: notifications

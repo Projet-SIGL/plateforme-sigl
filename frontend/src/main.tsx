@@ -6,6 +6,7 @@ import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import { CssBaseline, ThemeProvider } from '@mui/material';
+import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { AppProviders } from './AppProviders';
 import { createKeycloakClient } from './services/auth/keycloakClient';
@@ -25,7 +26,9 @@ createRoot(rootElement).render(
       {/* defaultMode="system" follows the operating system's light or dark preference. */}
       <ThemeProvider theme={theme} defaultMode="system">
         <CssBaseline />
-        <App />
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
       </ThemeProvider>
     </AppProviders>
   </StrictMode>,

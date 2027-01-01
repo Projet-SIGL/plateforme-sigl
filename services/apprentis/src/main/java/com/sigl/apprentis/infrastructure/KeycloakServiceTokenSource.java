@@ -56,4 +56,12 @@ class KeycloakServiceTokenSource implements ServiceTokenSource {
     expiresAt = Instant.now().plusSeconds(Math.max(seconds - EXPIRY_MARGIN_SECONDS, 1));
     return cached;
   }
+
+  @Override
+  public synchronized void invalidate(String refusedToken) {
+    if (refusedToken != null && refusedToken.equals(cached)) {
+      cached = null;
+      expiresAt = Instant.EPOCH;
+    }
+  }
 }
