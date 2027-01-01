@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -24,6 +25,22 @@ public class Project {
   @Column(nullable = false)
   private ProjectStatus status;
 
+  @Column(nullable = false)
+  private String description;
+
+  @Column(nullable = false)
+  private String client;
+
+  @Column(name = "start_date", nullable = false)
+  private LocalDate startDate;
+
+  @Column(name = "end_date", nullable = false)
+  private LocalDate endDate;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "visibility_level", nullable = false)
+  private VisibilityLevel visibilityLevel;
+
   protected Project() {}
 
   public Project(UUID managerId, String name) {
@@ -31,6 +48,37 @@ public class Project {
     this.managerId = managerId;
     this.name = name;
     this.status = ProjectStatus.DRAFT;
+  }
+
+  /** Story C01: a new project starts as a draft, managed by the project manager who creates it. */
+  public static Project create(
+      UUID managerId,
+      String name,
+      String description,
+      String client,
+      LocalDate startDate,
+      LocalDate endDate,
+      VisibilityLevel visibilityLevel) {
+    if (isBlank(name) || isBlank(description) || isBlank(client)) {
+      throw new InvalidRequestException("Name, description and client are required");
+    }
+    if (startDate == null || endDate == null || visibilityLevel == null) {
+      throw new InvalidRequestException("Start date, end date and visibility level are required");
+    }
+    if (endDate.isBefore(startDate)) {
+      throw new InvalidRequestException("The end date cannot be before the start date");
+    }
+    Project project = new Project(managerId, name.trim());
+    project.description = description.trim();
+    project.client = client.trim();
+    project.startDate = startDate;
+    project.endDate = endDate;
+    project.visibilityLevel = visibilityLevel;
+    return project;
+  }
+
+  private static boolean isBlank(String value) {
+    return value == null || value.isBlank();
   }
 
   /** A closed or archived project keeps its history: its teams can no longer change. */
@@ -56,5 +104,25 @@ public class Project {
 
   public ProjectStatus getStatus() {
     return status;
+  }
+
+  public String getDescription() {
+    return description;
+  }
+
+  public String getClient() {
+    return client;
+  }
+
+  public LocalDate getStartDate() {
+    return startDate;
+  }
+
+  public LocalDate getEndDate() {
+    return endDate;
+  }
+
+  public VisibilityLevel getVisibilityLevel() {
+    return visibilityLevel;
   }
 }

@@ -5,6 +5,7 @@ import com.sigl.projets.domain.ForbiddenActionException;
 import com.sigl.projets.domain.IllegalTransitionException;
 import com.sigl.projets.domain.InvalidRequestException;
 import com.sigl.projets.domain.NotFoundException;
+import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -22,7 +23,24 @@ class ApiExceptionHandler {
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ProblemDetail invalidBody(MethodArgumentNotValidException e) {
-    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request body");
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request body");
+    List<String> fields =
+        e.getBindingResult().getFieldErrors().stream().map(f -> f.getField()).distinct().toList();
+    problem.setProperty("invalidFields", fields);
+    return problem;
+  }
+
+  @ExceptionHandler(DuplicateResourceException.class)
+  ProblemDetail duplicate(DuplicateResourceException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+  }
+
+  /** Two concurrent requests can both pass the service check; the unique index decides. */
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ProblemDetail constraint(DataIntegrityViolationException e) {
+    return ProblemDetail.forStatusAndDetail(
+        HttpStatus.CONFLICT, "The request conflicts with existing data");
   }
 
   @ExceptionHandler(ForbiddenActionException.class)
@@ -38,17 +56,5 @@ class ApiExceptionHandler {
   @ExceptionHandler(IllegalTransitionException.class)
   ProblemDetail conflict(IllegalTransitionException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
-  }
-
-  @ExceptionHandler(DuplicateResourceException.class)
-  ProblemDetail duplicate(DuplicateResourceException e) {
-    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
-  }
-
-  // Two concurrent requests can both pass the existence check and hit the unique constraint.
-  @ExceptionHandler(DataIntegrityViolationException.class)
-  ProblemDetail integrity(DataIntegrityViolationException e) {
-    return ProblemDetail.forStatusAndDetail(
-        HttpStatus.CONFLICT, "The resource conflicts with an existing one");
   }
 }
