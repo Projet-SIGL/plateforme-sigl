@@ -5,4 +5,6 @@ public record ChannelChoice(boolean inPlatform, boolean email) {
 
   /** Applied until the user chooses otherwise. */
   public static final ChannelChoice DEFAULT = new ChannelChoice(true, true);
+
+  public static final ChannelChoice PLATFORM_ONLY = new ChannelChoice(true, false);
 }

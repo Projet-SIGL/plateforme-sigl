@@ -19,7 +19,7 @@ public class NotificationService {
   }
 
   public List<Notification> latestOf(UUID userId) {
-    return notifications.findTop100ByRecipientIdOrderByCreatedAtDesc(userId);
+    return notifications.findTop100ByRecipientIdAndInPlatformTrueOrderByCreatedAtDesc(userId);
   }
 
   public Notification markRead(UUID userId, String notificationId) {
