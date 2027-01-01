@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 class SmtpEmailSender implements EmailSender {
 
-  private static final String SUBJECT = "Plateforme SIGL : nouvelle notification";
+  private static final String SUBJECT = "Plate-forme SIGL : nouvelle notification";
 
   private final JavaMailSender mailSender;
   private final EmailProperties properties;
@@ -30,7 +30,7 @@ class SmtpEmailSender implements EmailSender {
 
         %s
 
-        Voir dans la plateforme : %s
+        Voir dans la plate-forme : %s
 
         Vous pouvez choisir les notifications reçues par courriel dans vos préférences : %s
         """
