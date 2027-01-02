@@ -13,6 +13,11 @@ import type { Role } from './types/role';
 const ProjectRoutePage = lazy(() =>
   import('./pages/ProjectRoutePage').then((module) => ({ default: module.ProjectRoutePage })),
 );
+const NotificationPreferencesPage = lazy(() =>
+  import('./pages/NotificationPreferencesPage').then((module) => ({
+    default: module.NotificationPreferencesPage,
+  })),
+);
 
 const pageFallback = (
   <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -75,6 +80,15 @@ export function App() {
         <Route
           path="tableau-de-bord"
           element={guarded(ROUTE_ROLES.dashboard, <UpcomingPage title="Tableau de bord RH / direction" />)}
+        />
+        {/* Open to every signed-in user, whatever their role. */}
+        <Route
+          path="notifications/preferences"
+          element={
+            <Suspense fallback={pageFallback}>
+              <NotificationPreferencesPage />
+            </Suspense>
+          }
         />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

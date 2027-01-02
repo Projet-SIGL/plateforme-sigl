@@ -1,6 +1,8 @@
 import Logout from '@mui/icons-material/Logout';
+import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
 import { Avatar, Box, ButtonBase, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth';
 import { ROLE_LABELS } from '../../types/role';
 
@@ -13,7 +15,7 @@ function initials(name: string): string {
     .join('');
 }
 
-/** Name and roles of the signed-in user, with the logout action (mock-up header). */
+/** Name and roles of the signed-in user, with the links to their settings and the logout action (mock-up header). */
 export function UserMenu() {
   const { userName, roles, logout } = useAuth();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -52,6 +54,12 @@ export function UserMenu() {
             {roleText}
           </Typography>
         </Box>
+        <MenuItem component={Link} to="/notifications/preferences" onClick={() => setAnchor(null)}>
+          <ListItemIcon>
+            <NotificationsOutlined fontSize="small" />
+          </ListItemIcon>
+          Mes notifications
+        </MenuItem>
         <MenuItem
           onClick={() => {
             setAnchor(null);
