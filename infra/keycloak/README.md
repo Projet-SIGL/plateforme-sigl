@@ -30,6 +30,10 @@ at startup from this folder.
   `INTERNAL_SERVICE` role; its tokens do not carry the `sigl-api` audience, so the
   gateway refuses them. The Notifications service uses it to call
   `/internal/ecoles/{id}/contacts` on Apprentis.
+- Client `sigl-projets`: same settings as `sigl-notifications` (client credentials only,
+  `INTERNAL_SERVICE`, no `sigl-api` audience). The Projets service uses it to read the
+  calendar and references of an apprentice on Apprentis (`/internal/apprentis/{id}/**`,
+  story C06).
 - Password policy: 12 characters, one upper case, one lower case, one digit, not the
   user name or e-mail. Brute-force protection: temporary lockout after 5 failures.
 - Self-registration is off: accounts are created by an administrator in the Keycloak
@@ -45,9 +49,9 @@ at startup from this folder.
 - Demo accounts share one password and are for local development only. Staging and
   production accounts are created in the admin console, with their own passwords.
 - Placeholders `${SIGL_FRONTEND_URL}`, `${SIGL_DEMO_USER_PASSWORD}`,
-  `${SIGL_APPRENTIS_CLIENT_SECRET}` and `${SIGL_NOTIFICATIONS_CLIENT_SECRET}` are
-  replaced from environment variables at import time: no password or client secret is
-  stored in the repository.
+  `${SIGL_APPRENTIS_CLIENT_SECRET}`, `${SIGL_NOTIFICATIONS_CLIENT_SECRET}` and
+  `${SIGL_PROJETS_CLIENT_SECRET}` are replaced from environment variables at import time:
+  no password or client secret is stored in the repository.
 
 ## Run locally
 
