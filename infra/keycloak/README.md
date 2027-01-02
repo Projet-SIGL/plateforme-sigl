@@ -39,9 +39,9 @@ at startup from this folder.
 - Self-registration is off: accounts are created by an administrator in the Keycloak
   admin console (stories A01 to A03). "Forgot password" is off until an SMTP server
   is configured (story U02), so acceptance test RT-32 cannot be run before then.
-- Allowed redirect and web origin: `${SIGL_FRONTEND_URL}` only (Vite dev server,
-  port 5173, by default). When the client is also served elsewhere (Nginx on port
-  3000, story T03), add that origin here and to the gateway's `SIGL_ALLOWED_ORIGINS`.
+- Local allowed origins include the Docker/Nginx frontend on port 8080 and the Vite dev server
+  on port 5173. Keep the matching values in the gateway `SIGL_ALLOWED_ORIGINS` list. The
+  staging deployment supplies its public HTTPS frontend/API URLs separately.
 - Demo accounts also list `default-roles-sigl`: an imported user gets only the roles written in
   the file, and without that default role (`manage-account`, `view-profile`) the account console
   (`/realms/sigl/account`) fails with "Something went wrong". Accounts created in the admin console
@@ -55,17 +55,22 @@ at startup from this folder.
 
 ## Run locally
 
+Copy `infra/.env.example` to `infra/.env`, set private values, then run from the repository root:
+
 ```
-cp infra/.env.example infra/.env   # set your own values
 docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 ```
+
+For frontend development with `npm run dev`, the origin is `http://localhost:5173`; the realm and
+gateway defaults allow both that origin and the Docker frontend at `http://localhost:8080`.
 
 - Admin console: http://localhost:8180/admin (bootstrap admin from `infra/.env`)
 - Realm issuer: http://localhost:8180/realms/sigl
 
 If Keycloak stops at startup with `invalidPasswordMinLengthMessage` (or another
 `invalidPassword...` message), `SIGL_DEMO_USER_PASSWORD` does not satisfy the realm
-password policy above; the `change-me` placeholder never does. Fix the value, then
+password policy above. Keep the example password placeholders policy-compliant (12+ characters,
+upper- and lower-case letters, and a digit); the simple `change-me` value is rejected. Fix the value, then
 reset the stack with `down -v` as below.
 
 The realm is imported only when it does not exist yet. After changing the JSON
