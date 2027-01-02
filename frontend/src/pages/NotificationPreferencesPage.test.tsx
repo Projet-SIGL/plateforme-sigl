@@ -1,6 +1,6 @@
 import { ThemeProvider } from '@mui/material';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../services/auth/AuthContext';
 import { theme } from '../theme/theme';
@@ -56,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -108,6 +109,36 @@ describe('NotificationPreferencesPage', () => {
     expect(await screen.findByText(/n’ont pas pu être enregistrées/)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: MEETING_EMAIL })).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+  });
+
+  it('does not overwrite a change made in another tab', async () => {
+    let stored = ALL_ON;
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PUT' ? new Response(String(init.body)) : Response.json(stored),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: MEETING_EMAIL }));
+
+    stored = {
+      preferences: ALL_ON.preferences.map((preference) =>
+        preference.category === 'MILESTONE' ? { ...preference, email: false } : preference,
+      ),
+    };
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Jalon : par courriel' })).not.toBeChecked());
+    expect(screen.getByRole('checkbox', { name: MEETING_EMAIL })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(await screen.findByText('Vos préférences sont enregistrées.')).toBeInTheDocument();
+    const body = JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body)) as NotificationPreferences;
+    expect(body.preferences.filter(({ email }) => !email).map(({ category }) => category)).toEqual([
+      'MEETING',
+      'MILESTONE',
+    ]);
   });
 
   it('reports preferences that cannot be loaded', async () => {

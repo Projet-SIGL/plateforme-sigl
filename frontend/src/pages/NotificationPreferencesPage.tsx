@@ -29,21 +29,21 @@ const CHANNELS: readonly { key: Channel; label: string }[] = [
   { key: 'email', label: 'Par courriel' },
 ];
 
+type Edits = Partial<Record<NotificationCategory, Partial<Record<Channel, boolean>>>>;
+
 function PreferencesForm({ saved }: { saved: NotificationPreference[] }) {
-  const [draft, setDraft] = useState(saved);
+  // Only the edits are kept, so that a refetch still updates the rows the user has not touched.
+  const [edits, setEdits] = useState<Edits>({});
   const save = useSaveNotificationPreferences();
 
-  const isChanged = draft.some((preference, index) =>
-    CHANNELS.some(({ key }) => preference[key] !== saved[index][key]),
+  const draft = saved.map((preference) => ({ ...preference, ...edits[preference.category] }));
+  const isChanged = saved.some((preference) =>
+    CHANNELS.some(({ key }) => (edits[preference.category]?.[key] ?? preference[key]) !== preference[key]),
   );
 
-  function toggle(category: NotificationCategory, channel: Channel) {
+  function edit(category: NotificationCategory, channel: Channel, enabled: boolean) {
     save.reset();
-    setDraft((current) =>
-      current.map((preference) =>
-        preference.category === category ? { ...preference, [channel]: !preference[channel] } : preference,
-      ),
-    );
+    setEdits((current) => ({ ...current, [category]: { ...current[category], [channel]: enabled } }));
   }
 
   return (
@@ -52,7 +52,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreference[] }) {
       spacing={3}
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ preferences: draft });
+        save.mutate({ preferences: draft }, { onSuccess: () => setEdits({}) });
       }}
     >
       <TableContainer component={Paper} variant="outlined">
@@ -80,7 +80,7 @@ function PreferencesForm({ saved }: { saved: NotificationPreference[] }) {
                       <Checkbox
                         checked={preference[key]}
                         disabled={save.isPending}
-                        onChange={() => toggle(preference.category, key)}
+                        onChange={(event) => edit(preference.category, key, event.target.checked)}
                         slotProps={{ input: { 'aria-label': `${categoryLabel} : ${label.toLowerCase()}` } }}
                       />
                     </TableCell>
